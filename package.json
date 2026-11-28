@@ -1,0 +1,12 @@
+{
+  "name": "learnly-lms",
+  "version": "1.0.0",
+  "description": "Lightweight LMS inspired by TalentLMS learner portal, with Claude Haiku AI features",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}
