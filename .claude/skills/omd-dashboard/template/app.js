@@ -1,0 +1,532 @@
+(function(){
+'use strict';
+const D=/*DATA*/;
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const PLAT={web:'Website',yt:'YouTube',ig:'Instagram',fb:'Facebook',tt:'TikTok',x:'X (Twitter)'};
+const SOC=['ig','fb','tt','x'];
+const PC={yt:'--c8',web:'--c1',ig:'--c5',fb:'--c3',tt:'--c2',x:'--c4'};
+const LATEST_Y=String(Math.max(...D.yt.map(r=>+r.m.slice(0,4))));
+const state={plat:new Set(Object.keys(PLAT)),years:new Set([LATEST_Y]),months:new Set([1,2,3,4,5,6,7,8,9,10,11,12]),tax:'before',yoy:true};
+const $=s=>document.querySelector(s);
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const EXTRA=['#84cc16','#0ea5e9','#a855f7','#64748b'];
+const pal=i=>i<8?css('--c'+(i+1)):EXTRA[(i-8)%4];
+function alpha(hex,a){hex=hex.replace('#','');if(hex.length===3)hex=hex.split('').map(c=>c+c).join('');const n=parseInt(hex,16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
+
+/* ---------- formatting ---------- */
+const nf=(v,d=0)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const ok=v=>v!=null&&isFinite(v);
+function fN(v){if(!ok(v))return '–';const a=Math.abs(v);if(a>=1e9)return nf(v/1e9,2)+' M';if(a>=1e6)return nf(v/1e6,1)+' jt';return nf(v,a<100&&v%1?1:0)}
+function fRp(v){if(!ok(v))return '–';const a=Math.abs(v);if(a>=1e9)return 'Rp '+nf(v/1e9,2)+' M';if(a>=1e6)return 'Rp '+nf(v/1e6,1)+' jt';if(a>=1e3)return 'Rp '+nf(v/1e3,1)+' rb';return 'Rp '+nf(v,2)}
+function fDur(s){if(!ok(s))return '–';s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+const FK={rp:fRp,n:fN,p1:v=>ok(v)?nf(v*100,1)+'%':'–',p2:v=>ok(v)?nf(v*100,2)+'%':'–',dur:fDur,x:v=>ok(v)?nf(v,2):'–',rpv:v=>ok(v)?'Rp '+nf(v,2):'–',hrs:v=>ok(v)?nf(v,0)+' h':'–'};
+const F=(k,v)=>FK[k](v);
+const pc=x=>ok(x)?(x>=0?'+':'−')+nf(Math.abs(x)*100,1)+'%':'n/a';
+const pp=x=>ok(x)?(x>=0?'+':'−')+nf(Math.abs(x)*100,2)+' pp':'n/a';
+const arrow=x=>x>0?'▲':x<0?'▼':'■';
+
+/* ---------- load & derive ---------- */
+function ym(k){const [y,m]=k.split('-').map(Number);return {y,mo:m}}
+function prep(arr){arr.sort((a,b)=>a.m<b.m?-1:1);arr.forEach((r,i)=>{const t=ym(r.m);r.y=t.y;r.mo=t.mo;r.l=MN[t.mo-1]+'-'+String(t.y).slice(2);r.idx=t.y*12+t.mo;r.prev=null});
+  arr.forEach((r,i)=>{if(i>0&&arr[i-1].idx===r.idx-1)r.prev=arr[i-1]});
+  const mp={};arr.forEach(r=>mp[r.m]=r);arr.forEach(r=>{r.py=mp[(r.y-1)+'-'+String(r.mo).padStart(2,'0')]||null});return arr}
+Object.keys(D).forEach(k=>{if(k==='_notes'||k==='_meta')return;
+  D[k]=D[k].filter(r=>Object.keys(r).some(f=>f!=='m'&&f!=='src'&&typeof r[f]==='number'&&isFinite(r[f])));prep(D[k])});
+const COV=k=>{const a=D[k];return a.length?g0(a[0].m)+' to '+g0(a[a.length-1].m):'n/a'};
+const div=(a,b)=>ok(a)&&ok(b)&&b!==0?a/b:null;
+const REV=()=>state.tax==='before'?'rev':'revAT';
+D.yt.forEach(r=>{r.rvid=div(state.tax==='before'?r.rev:r.revAT,r.vid)});
+D.web.forEach(r=>{r.rpa=div(r.rev,r.art);r.pva=div(r.pv,r.art);r.engR=div(r.eng,r.sess);r.pps=div(r.pv,r.sess);
+  const chs=['news','bola','sport','daerah','lifestyle','ekonomi','religi','wp','video','livestream','comments','others'];r.chSum=chs.reduce((a,c)=>a+(r['ch_'+c]||0),0)});
+['ig','fb','tt','x','igc','igi','igr'].forEach(k=>D[k].forEach(r=>{r.er=div(r.eng,r.imp);r.ipp=div(r.imp,r.posts);r.epp=div(r.eng,r.posts);
+  r.net=r.prev&&ok(r.fol)&&ok(r.prev.fol)?r.fol-r.prev.fol:null;r.folg=r.prev&&ok(r.fol)&&ok(r.prev.fol)&&r.prev.fol?r.fol/r.prev.fol-1:null;r.rr=div(r.reach,r.fol)}));
+D.fta.forEach(r=>{r.nShare=div(r.nRev,r.tRev);r.fvv=div(r.fViews,r.fVid);r.nvv=div(r.nViews,r.nVid);r.nVs=div(r.nViews,r.tViews)});
+const byM={};['yt','web','ig','fb','tt','x','igc','igi','igr','fta'].forEach(k=>{byM[k]={};D[k].forEach(r=>byM[k][r.m]=r)});
+const g=(s,m)=>byM[s][m]||null;
+const v=(s,r,fn)=>{const x=g(s,r.m);return x?fn(x):null};
+/* revenue getters honour tax toggle */
+function pk(k){const t=ym(k);const i=t.y*12+t.mo-2;return Math.floor(i/12)+'-'+String(i%12+1).padStart(2,'0')}
+function syn(k,depth){const t=ym(k);const r={m:k,y:t.y,mo:t.mo,l:MN[t.mo-1]+'-'+String(t.y).slice(2),idx:t.y*12+t.mo,prev:null};
+  r.py=null;if(depth<1){const p=pk(k);if(g('yt',p)||g('web',p)||g('x',p))r.prev=syn(p,depth+1);const y=(t.y-1)+'-'+String(t.mo).padStart(2,'0');if(g('yt',y)||g('web',y)||g('x',y))r.py=syn(y,1)}return r}
+const mkRows=keys=>keys.map(k=>syn(k,0));
+const ytRev=r=>r[REV()];
+const ytRvid=r=>div(ytRev(r),r.vid);
+const ytRpm=r=>div(ytRev(r),r.views)*1000;
+
+/* ---------- data-check flags (computed from data) ---------- */
+const FLAGS={yt:{},web:{}};
+(function(){
+  const mean=a=>a.reduce((x,y)=>x+y,0)/a.length,sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
+  const rules={yt:{rate:[['ctr','CTR','p1'],['pMon','monetised share','p1']],vol:[['views','views','n']]},web:{rate:[['bounce','bounce rate','p1']],vol:[['pv','pageviews','n'],['sess','sessions','n']]}};
+  ['yt','web'].forEach(p=>{const arr=D[p];arr.slice(-6).forEach(r=>{const i=arr.indexOf(r),prior=arr.slice(Math.max(0,i-8),i);if(prior.length<5)return;const msgs=[];
+    rules[p].rate.forEach(([f,l,fk])=>{const v=r[f],pr=prior.map(x=>x[f]).filter(ok);if(!ok(v)||pr.length<5)return;const m=mean(pr),s=sd(pr);if(s>0&&m&&Math.abs(v-m)/s>3&&Math.abs(v/m-1)>.35)msgs.push(`${l} ${F(fk,v)} vs ${F(fk,m)} average of the prior ${pr.length} months`)});
+    rules[p].vol.forEach(([f,l,fk])=>{const v=r[f],q=r.prev?r.prev[f]:null;if(ok(v)&&ok(q)&&q>0&&v/q-1<-.6)msgs.push(`${l} ${pc(v/q-1)} MoM (${F(fk,q)} → ${F(fk,v)})`)});
+    if(msgs.length)FLAGS[p][r.m]='Data check: '+msgs.join('; ')+'. Outside the recent range; verify with the data owner before reading it as a business trend.'})})
+})();
+
+/* ---------- selection ---------- */
+const inSel=r=>state.years.has(String(r.y))&&state.months.has(r.mo);
+const sel=s=>D[s].filter(inSel);
+
+/* ---------- stats & text ---------- */
+function S(rows,fn){
+  const pts=rows.map(r=>({r,v:fn(r)})).filter(p=>ok(p.v));
+  if(!pts.length)return null;
+  const last=pts[pts.length-1],vals=pts.map(p=>p.v),sum=vals.reduce((a,b)=>a+b,0),avg=sum/vals.length;
+  const pv=last.r.prev?fn(last.r.prev):null;
+  const pyv0=last.r.py?fn(last.r.py):null,pyv=ok(pyv0)?pyv0:null;
+  const both=pts.filter(p=>p.r.py&&ok(fn(p.r.py))),bc=both.length?both.reduce((a,p)=>a+p.v,0)/both.length:null,bp=both.length?both.reduce((a,p)=>a+fn(p.r.py),0)/both.length:null;
+  return {py:pyv,yoy:pyv!=null&&pyv!==0?last.v/pyv-1:null,yoyD:pyv!=null?last.v-pyv:null,nB:both.length,avgPY:bp,avgYoY:bp?bc/bp-1:null,avgYoYD:bp!=null?bc-bp:null,n:pts.length,last:last.v,lr:last.r,prev:ok(pv)?pv:null,mom:ok(pv)&&pv!==0?last.v/pv-1:null,avg,sum,
+    vsAvg:avg?last.v/avg-1:null,max:pts.reduce((a,b)=>b.v>a.v?b:a),min:pts.reduce((a,b)=>b.v<a.v?b:a),first:pts[0],vals,pts};
+}
+const verb=(x,t)=>x>t?'rose':x<-t?'fell':'was flat';
+function T(name,s,fk,o={}){
+  if(!s)return '';
+  let m;
+  if(s.prev==null)m=`${name} was ${F(fk,s.last)} in ${s.lr.l} (no prior month in the file for MoM)`;
+  else if(o.pp){const d=s.last-s.prev;m=Math.abs(d)<.0005?`${name} was flat MoM at ${F(fk,s.last)}`:`${name} ${d>0?'rose':'fell'} ${nf(Math.abs(d)*100,2)} pp MoM to ${F(fk,s.last)}`}
+  else m=Math.abs(s.mom)<.005?`${name} was flat MoM at ${F(fk,s.last)}`:`${name} ${verb(s.mom,.005)} ${nf(Math.abs(s.mom)*100,1)}% MoM to ${F(fk,s.last)}`;
+  if(s.n>1&&!o.noAvg){m+=o.pp?` (${pp(s.last-s.avg)} vs the ${s.n}-month average of ${F(fk,s.avg)})`:` (${pc(s.vsAvg)} vs the ${s.n}-month average of ${F(fk,s.avg)})`}
+  return m+'. ';
+}
+const PK=(s,fk)=>s&&s.n>=3?`Peak ${s.max.r.l} (${F(fk,s.max.v)}), low ${s.min.r.l} (${F(fk,s.min.v)}). `:'';
+function REL(a,b,na,nb){if(!a||!b||a.mom==null||b.mom==null)return '';const same=(a.mom>=0)===(b.mom>=0);return same?`${na} and ${nb} moved in the same direction MoM. `:`${na} and ${nb} moved in opposite directions MoM. `}
+function corr(a,b){const n=a.length;if(n<6)return null;const ma=a.reduce((x,y)=>x+y,0)/n,mb=b.reduce((x,y)=>x+y,0)/n;let sab=0,sa=0,sb=0;for(let i=0;i<n;i++){sab+=(a[i]-ma)*(b[i]-mb);sa+=(a[i]-ma)**2;sb+=(b[i]-mb)**2}return sa&&sb?sab/Math.sqrt(sa*sb):null}
+function CORR(rows,f1,f2,n1,n2){const p=rows.map(r=>[f1(r),f2(r)]).filter(x=>ok(x[0])&&ok(x[1]));const r=corr(p.map(x=>x[0]),p.map(x=>x[1]));if(r==null)return '';const s=Math.abs(r)>=.7?'strong':Math.abs(r)>=.4?'moderate':'weak';return `Across the ${p.length} selected months, ${n1} and ${n2} show a ${s} ${r>=0?'positive':'negative'} correlation (r = ${nf(r,2)}). `}
+function flagText(plat,rows){const f=FLAGS[plat]||{};const hit=rows.filter(r=>f[r.m]);return hit.length?hit.map(r=>`⚠ ${r.l}: ${f[r.m]}`):[]}
+
+const pyl=r=>r.py?r.py.l:MN[r.mo-1]+'-'+String(r.y-1).slice(2);
+const plus12=k=>{const t=ym(k);return g0((t.y+1)+'-'+String(t.mo).padStart(2,'0'))};
+function yoyIns(cfg,rows){
+  if(!state.yoy)return '';
+  const D0=cfg.data.datasets.filter(d=>!d.isPY&&d._py);
+  let li=-1;for(let i=rows.length-1;i>=0;i--){if(cfg.data.datasets.some(d=>!d.isPY&&ok(d.data[i]))){li=i;break}}
+  if(li<0)return '';
+  const r=rows[li],items=[];
+  D0.forEach(d=>{const c=d.data[li],p=d._py[li];if(!ok(c)||!ok(p))return;
+    if(d.isPP){const y=c-p;items.push({d,c,p,txt:pp(y),score:Math.abs(y)*500})}
+    else if(p>0&&c>=0){const y=c/p-1;items.push({d,c,p,txt:pc(y),score:Math.abs(y)*100})}
+    else items.push({d,c,p,txt:'n/m',score:0})});
+  if(!items.length)return `No prior-year data for ${r.l} (${pyl(r)}) in the file, so YoY cannot be shown for this chart.`;
+  const top=items.length>3?items.slice().sort((a,b)=>b.score-a.score).slice(0,3):items;
+  let t=`${r.l} vs ${pyl(r)}: `+top.map(i=>`${i.d.label} ${i.txt} (${F(i.d.fk,i.c)} vs ${F(i.d.fk,i.p)})`).join('; ')+'. ';
+  if(items.length>3)t+='Largest movers shown. ';
+  const f=D0[0];if(f){let n=0,sc=0,sp=0;f.data.forEach((c,i)=>{const p=f._py[i];if(ok(c)&&ok(p)){n++;sc+=c;sp+=p}});
+    if(n>=2&&sp){t+=f.isPP?`Across ${n} comparable months, average ${f.label} is ${pp(sc/n-sp/n)} vs the same months last year.`:sp>0?`Across ${n} comparable months, average ${f.label} is ${pc(sc/sp-1)} vs the same months last year.`:''}}
+  return t;
+}
+/* ---------- chart builders ---------- */
+let charts={};
+function themeOpts(){return {text:css('--muted'),grid:css('--line'),panel:css('--panel'),ink:css('--ink')}}
+function ds(rows,label,fn,o={}){
+  const c=o.col!=null?o.col:(o.ci||0),color=typeof c==='string'?c:pal(c);
+  const type=o.type||'line',data=rows.map(r=>{const x=fn(r);return ok(x)?x:null});
+  const mom=rows.map(r=>{if(!r.prev)return null;const a=fn(r),b=fn(r.prev);return ok(a)&&ok(b)?(o.pp?a-b:(b?a/b-1:null)):null});
+  const d={type,label,data,fk:o.fk||'n',mom,isPP:!!o.pp,_fn:fn,yAxisID:o.axis||'y',order:o.order!=null?o.order:(type==='line'?0:1),_color:color};
+  if(type==='bar'){d.backgroundColor=alpha(color,.88);d.borderColor=alpha(color,.88);d.borderWidth=0;d.borderRadius=3;if(o.stack)d.stack=o.stack}
+  else{d.borderColor=color;d.backgroundColor=o.fill?alpha(color,.22):color;d.fill=!!o.fill;d.tension=.3;d.borderWidth=2.6;d.pointRadius=rows.length>24?0:3;d.pointHoverRadius=7;d.pointBackgroundColor=color;d.borderDash=o.dash||[];if(o.stack){d.stack=o.stack}}
+  return d;
+}
+function pyClone(d,rows){
+  if(!state.yoy||!d._fn)return null;
+  const data=rows.map(r=>{if(!r.py)return null;const x=d._fn(r.py);return ok(x)?x:null});
+  if(!data.some(ok))return null;
+  const c={...d,label:d.label+' (prior year)',data,isPY:true,_of:d.label,_fn:null,mom:[]};
+  if(d.type==='bar'){c.backgroundColor=alpha(d._color,.28);c.borderColor=alpha(d._color,.9);c.borderWidth=1.5;c.stack=d.stack?'py-'+d.stack:undefined;c.borderRadius=3}
+  else{c.borderDash=[6,4];c.borderWidth=2;c.pointRadius=rows.length>24?0:2.5;c.pointStyle='rectRot';c.fill=false;c.backgroundColor=alpha(d._color,.25);c.borderColor=alpha(d._color,.75);c.pointBackgroundColor=alpha(d._color,.75);c.pointHoverRadius=5}
+  d._py=data;return c;
+}
+function build(rows,datasets,o={}){
+  const base=datasets,all=[...base,...base.map(d=>pyClone(d,rows)).filter(Boolean)];
+  const t=themeOpts(),scales={x:{stacked:!!o.stacked,grid:{display:false},ticks:{color:t.text,maxRotation:0,autoSkip:true,maxTicksLimit:rows.length>18?12:20}}};
+  scales.y={stacked:!!o.stacked,position:'left',type:o.log?'logarithmic':'linear',beginAtZero:!o.log&&!o.noZero,min:o.ymin,max:o.ymax,grid:{color:t.grid},ticks:{color:t.text,callback:function(x){if(o.log){const e=Math.pow(10,Math.floor(Math.log10(x))),m=Math.round(x/e);if(![1,2,5].includes(m))return ''}return F(o.fy||datasets[0].fk,x)}},title:{display:!!o.ty,text:o.ty,color:t.text,font:{size:10}}};
+  if(datasets.some(d=>d.yAxisID==='y1'))scales.y1={position:'right',beginAtZero:!o.noZero1,grid:{drawOnChartArea:false},ticks:{color:t.text,callback:x=>F(o.fy1||(datasets.find(d=>d.yAxisID==='y1').fk),x)},title:{display:!!o.ty1,text:o.ty1,color:t.text,font:{size:10}},min:o.y1min,max:o.y1max};
+  return {type:'bar',data:{labels:rows.map(r=>r.l),datasets:all},_rows:rows,_plat:o.plat,options:{responsive:true,maintainAspectRatio:false,animation:{duration:350},interaction:{mode:'index',intersect:false},
+    plugins:{legend:{position:'bottom',labels:{color:t.text,usePointStyle:true,boxWidth:8,font:{size:11},filter:(it,data)=>!data.datasets[it.datasetIndex].isPY},onClick:(e,it,lg)=>{const ch=lg.chart,i=it.datasetIndex,vis=ch.isDatasetVisible(i),lab=ch.data.datasets[i].label;ch.setDatasetVisibility(i,!vis);ch.data.datasets.forEach((d,j)=>{if(d.isPY&&d._of===lab)ch.setDatasetVisibility(j,!vis)});ch.update()}},
+      tooltip:{backgroundColor:t.ink,titleColor:css('--bg'),bodyColor:css('--bg'),padding:10,boxPadding:4,usePointStyle:true,filter:i=>!i.dataset.isPY,
+        callbacks:{label:c=>{const d=c.dataset,val=c.parsed.y;if(!ok(val))return ` ${d.label}: no data`;let s=` ${d.label}: ${F(d.fk,val)}`;const m=d.mom&&d.mom[c.dataIndex];if(ok(m))s+=d.isPP?`   ${arrow(m)} ${pp(m)} MoM`:`   ${arrow(m)} ${pc(m)} MoM`;const p=d._py?d._py[c.dataIndex]:null;if(ok(p)){const y=d.isPP?val-p:(p?val/p-1:null);if(ok(y))return [s,`     YoY ${arrow(y)} ${d.isPP?pp(y):pc(y)}  (prior year ${F(d.fk,p)})`]}return s},
+          afterBody:items=>{const r=rows[items[0].dataIndex],f=o.plat&&FLAGS[o.plat]&&r&&FLAGS[o.plat][r.m];return f?['','⚠ Data check flagged for this month','   (details under the chart)']:[]}}}},
+    scales},plugins:o.plugins||[]};
+}
+function flagMarks(cfg,rows,plat){const f=FLAGS[plat]||{};cfg.data.datasets.forEach(d=>{if(d.isPY)return;rows.forEach((r,i)=>{if(!f[r.m])return;if(d.type==='bar'){d.borderColor=Array.isArray(d.borderColor)?d.borderColor:rows.map(()=>d.backgroundColor);d.borderWidth=Array.isArray(d.borderWidth)?d.borderWidth:rows.map(()=>0);d.borderColor[i]='#ef4444';d.borderWidth[i]=3}else{d.pointRadius=Array.isArray(d.pointRadius)?d.pointRadius:rows.map(()=>d.pointRadius);d.pointBackgroundColor=Array.isArray(d.pointBackgroundColor)?d.pointBackgroundColor:rows.map(()=>d._color);d.pointRadius[i]=8;d.pointBackgroundColor[i]='#ef4444'}})})}
+
+/* ---------- card definitions ---------- */
+const defs=[];
+function def(sec,id,title,sub,ci,fn,vis){defs.push({sec,id,title,sub,ci,fn,vis:vis||(()=>true)})}
+const socSel=()=>SOC.filter(p=>state.plat.has(p));
+
+/* ===== EXEC ===== */
+def('exec','e-rev','Tracked revenue by platform','stacked column + YouTube share (line)',0,()=>{
+  const ps=['yt','web'].filter(p=>state.plat.has(p));const keys=[...new Set(ps.flatMap(p=>sel(p).map(r=>r.m)))].sort();
+  const rows=mkRows(keys);
+  const yv=r=>{const x=g('yt',r.m);return x?ytRev(x):null},wv=r=>{const x=g('web',r.m);return x?x.rev:null};
+  const A=[];
+  if(state.plat.has('yt'))A.push(ds(rows,'YouTube revenue',yv,{type:'bar',col:7,fk:'rp',stack:'rev'}));
+  if(state.plat.has('web'))A.push(ds(rows,'Website programmatic revenue',wv,{type:'bar',col:0,fk:'rp',stack:'rev'}));
+  const share=r=>ok(yv(r))&&ok(wv(r))?yv(r)/(yv(r)+wv(r)):null;
+  if(ps.length===2)A.push(ds(rows,'YouTube share of revenue',share,{type:'line',col:5,fk:'p1',axis:'y1',pp:true}));
+  const cfg=build(rows,A,{stacked:true,fy:'rp',fy1:'p1',y1max:1,y1min:0});
+  const tot=r=>(state.plat.has('yt')?(yv(r)||0):0)+(state.plat.has('web')?(wv(r)||0):0);
+  const st=S(rows,tot);let ins=T('Total tracked revenue',st,'rp')+PK(st,'rp');
+  if(ps.length===2){const sh=S(rows,share);if(sh)ins+=`YouTube contributed ${F('p1',sh.last)} of tracked revenue in ${sh.lr.l}${sh.n>1?' (average '+F('p1',sh.avg)+')':''}. `}
+  return {cfg,ins,rows};
+},()=>state.plat.has('yt')||state.plat.has('web'));
+
+def('exec','e-prod','Revenue per content unit','line · YouTube per video vs Website per article',1,()=>{
+  const rows=mkRows([...new Set(['yt','web'].filter(p=>state.plat.has(p)).flatMap(p=>sel(p).map(r=>r.m)))].sort());
+  const A=[];
+  if(state.plat.has('yt'))A.push(ds(rows,'YouTube revenue / video',r=>v('yt',r,ytRvid),{col:7,fk:'rp'}));
+  if(state.plat.has('web'))A.push(ds(rows,'Website revenue / article',r=>v('web',r,x=>x.rpa),{col:0,fk:'rp'}));
+  const cfg=build(rows,A,{fy:'rp'});
+  const a=S(rows,r=>v('yt',r,ytRvid)),b=S(rows,r=>v('web',r,x=>x.rpa));
+  let ins=(state.plat.has('yt')?T('YouTube revenue per video',a,'rp'):'')+(state.plat.has('web')?T('Website revenue per article',b,'rp'):'');
+  if(a&&b)ins+=`One YouTube video yielded ${nf(a.last/b.last,1)}× the revenue of one website article in ${a.lr.l}.`;
+  return {cfg,ins,rows};
+},()=>state.plat.has('yt')||state.plat.has('web'));
+
+def('exec','e-soc','Social reach by platform','stacked column · impressions / views',3,()=>{
+  const rows=sel('x');const ps=socSel();
+  const A=ps.map(p=>ds(rows,PLAT[p],r=>v(p,r,x=>x.imp),{type:'bar',col:PC[p].replace('--c','')*1-1,fk:'n',stack:'s'}));
+  const cfg=build(rows,A,{stacked:true,fy:'n'});
+  const tot=r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.imp)||0),0);
+  const st=S(rows,tot);
+  let ins=T('Combined social impressions',st,'n');
+  const lead=ps.map(p=>({p,v:v(p,st.lr,x=>x.imp)||0})).sort((a,b)=>b.v-a.v)[0];
+  if(lead)ins+=`${PLAT[lead.p]} delivered ${nf(lead.v/st.last*100,0)}% of them in ${st.lr.l}.`;
+  return {cfg,ins,rows};
+},()=>socSel().length>0);
+
+def('exec','e-tgt','Target tracker (reference targets)','bar · achievement % in latest selected month',5,()=>{
+  const T0={web:[['Articles',9000,r=>r.art,'n'],['Pageviews',51e6,r=>r.pv,'n'],['Revenue',280e6,r=>r.rev,'rp']],yt:[['Videos',9000,r=>r.vid,'n'],['Views',185e6,r=>r.views,'n'],['Revenue (after tax)',775e6,r=>r.revAT,'rp']]};
+  const items=[];['web','yt'].forEach(p=>{if(!state.plat.has(p))return;const rs=sel(p);const lr=rs[rs.length-1];if(!lr)return;T0[p].forEach(t=>items.push({l:PLAT[p]+' · '+t[0],ach:t[2](lr)/t[1],val:t[2](lr),tg:t[1],fk:t[3],m:lr.l,pyV:lr.py?t[2](lr.py):null,pyA:lr.py&&ok(t[2](lr.py))?t[2](lr.py)/t[1]:null,pl:pyl(lr)}))});
+  if(!items.length)return null;
+  const rows=items.map(i=>({l:i.l}));
+  const colors=items.map(i=>i.ach>=1?css('--c3'):i.ach>=.8?css('--c6'):i.ach>=.5?css('--c2'):css('--c8'));
+  const d={type:'bar',label:'Achievement',data:items.map(i=>i.ach),backgroundColor:colors,borderRadius:4,fk:'tgt',mom:[],_items:items};
+  const dsets=[d];if(state.yoy&&items.some(i=>ok(i.pyA)))dsets.push({type:'bar',label:'Same month prior year (vs same target)',data:items.map(i=>i.pyA),backgroundColor:alpha(css('--muted'),.3),borderColor:alpha(css('--muted'),.9),borderWidth:1.5,borderRadius:4,fk:'tgt',isPY:true,mom:[]});
+  const t=themeOpts();
+  const cfg={type:'bar',data:{labels:items.map(i=>i.l),datasets:dsets},_rows:rows,options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,animation:{duration:350},
+    plugins:{legend:{display:false},tooltip:{backgroundColor:t.ink,titleColor:css('--bg'),bodyColor:css('--bg'),padding:10,filter:q=>!q.dataset.isPY,callbacks:{label:c=>{const i=items[c.dataIndex];const o=[` Achievement: ${nf(i.ach*100,1)}%`,` Actual (${i.m}): ${F(i.fk,i.val)}`,` Reference target: ${F(i.fk,i.tg)}`];if(state.yoy&&ok(i.pyV))o.push(` Prior year (${i.pl}): ${F(i.fk,i.pyV)} = ${nf(i.pyA*100,1)}% of the same target`);return o}}}},
+    scales:{x:{beginAtZero:true,suggestedMax:1.2,grid:{color:t.grid},ticks:{color:t.text,callback:x=>nf(x*100,0)+'%'}},y:{grid:{display:false},ticks:{color:t.text}}}},
+    plugins:[{id:'ref',afterDraw(ch){const x=ch.scales.x,y=ch.scales.y,c=ch.ctx;const px=x.getPixelForValue(1);c.save();c.strokeStyle=css('--ink');c.setLineDash([5,4]);c.lineWidth=1.5;c.beginPath();c.moveTo(px,y.top);c.lineTo(px,y.bottom);c.stroke();c.restore()}}]};
+  const below=items.filter(i=>i.ach<.8),worst=items.slice().sort((a,b)=>a.ach-b.ach)[0],best=items.slice().sort((a,b)=>b.ach-a.ach)[0];
+  const ins=`${items.length-below.length} of ${items.length} indicators reach 80% of their reference target; furthest behind: ${worst.l} (${nf(worst.ach*100,0)}%), closest: ${best.l} (${nf(best.ach*100,0)}%). `+(state.yoy?(()=>{const y=items.filter(i=>ok(i.pyA)&&i.pyV);return y.length?`Against the same month last year, actual output is ahead on ${y.filter(i=>i.val>i.pyV).length} of ${y.length} indicators. `:''})():'')+`Targets come from the SUMMARY (Feb) sheet only and are applied here as monthly benchmarks [Medium confidence: the sheet does not state whether they are monthly].`;
+  return {cfg,ins,rows};
+},()=>(state.plat.has('yt')||state.plat.has('web'))&&!!(D._meta&&D._meta.hasTargets));
+FK.tgt=v=>nf(v*100,1)+'%';
+
+/* ===== YOUTUBE ===== */
+const yS=()=>sel('yt');
+def('yt','y-rev','Revenue & videos published','column (revenue) + line (videos), dual axis',7,()=>{
+  const rows=yS();const A=[ds(rows,'Revenue ('+(state.tax==='before'?'before':'after')+' tax)',ytRev,{type:'bar',col:7,fk:'rp'}),ds(rows,'Videos published',r=>r.vid,{col:3,fk:'n',axis:'y1'})];
+  const cfg=build(rows,A,{plat:'yt',fy:'rp',fy1:'n'});flagMarks(cfg,rows,'yt');
+  const a=S(rows,ytRev),b=S(rows,r=>r.vid);
+  return {cfg,rows,ins:T('Revenue',a,'rp')+T('Videos published',b,'n',{noAvg:true})+REL(a,b,'Revenue','output')+CORR(rows,ytRev,r=>r.vid,'revenue','videos published')+PK(a,'rp')};
+});
+def('yt','y-prod','Productivity: revenue per video & views per video','line, dual axis',2,()=>{
+  const rows=yS();const A=[ds(rows,'Revenue / video',ytRvid,{col:7,fk:'rp'}),ds(rows,'Views / video',r=>div(r.views,r.vid),{col:0,fk:'n',axis:'y1'})];
+  const cfg=build(rows,A,{plat:'yt',fy:'rp',fy1:'n'});flagMarks(cfg,rows,'yt');
+  const a=S(rows,ytRvid),b=S(rows,r=>div(r.views,r.vid));
+  let ins=T('Revenue per video',a,'rp')+T('Views per video',b,'n');
+  if(a&&b&&a.mom!=null&&b.mom!=null&&a.mom<0&&b.mom>0)ins+='Views per video rose while revenue per video fell, so yield per view weakened (see monetisation chart). ';
+  return {cfg,rows,ins};
+});
+def('yt','y-rpm','Monetisation yield: revenue per 1,000 views & CPM','line, dual axis',6,()=>{
+  const rows=yS();const A=[ds(rows,'Revenue / 1,000 views',ytRpm,{col:5,fk:'rp'}),ds(rows,'CPM (as reported)',r=>r.cpm,{col:6,fk:'rp',axis:'y1'})];
+  const cfg=build(rows,A,{plat:'yt',fy:'rp',fy1:'rp'});flagMarks(cfg,rows,'yt');
+  const a=S(rows,ytRpm),b=S(rows,r=>r.cpm);
+  return {cfg,rows,ins:T('Revenue per 1,000 views',a,'rp')+T('Reported CPM',b,'rp')+PK(a,'rp')};
+});
+def('yt','y-funnel','Reach funnel: impressions & CTR','column (impressions) + line (CTR)',0,()=>{
+  const rows=yS();const A=[ds(rows,'Impressions',r=>r.imp,{type:'bar',col:0,fk:'n'}),ds(rows,'CTR',r=>r.ctr,{col:1,fk:'p1',axis:'y1',pp:true})];
+  const cfg=build(rows,A,{plat:'yt',fy:'n',fy1:'p1'});flagMarks(cfg,rows,'yt');
+  const a=S(rows,r=>r.imp),b=S(rows,r=>r.ctr),c=S(rows,r=>div(r.views,r.imp));
+  return {cfg,rows,ins:T('Impressions',a,'n')+T('CTR',b,'p1',{pp:true})+(c?`Views per impression: ${F('p1',c.last)}. `:'')};
+});
+def('yt','y-views','Views & watch time','column (views) + line (watch hours)',3,()=>{
+  const rows=yS();const A=[ds(rows,'Views',r=>r.views,{type:'bar',col:3,fk:'n'}),ds(rows,'Watch time (hours)',r=>r.watch,{col:2,fk:'hrs',axis:'y1'})];
+  const cfg=build(rows,A,{plat:'yt',fy:'n',fy1:'hrs'});flagMarks(cfg,rows,'yt');
+  const a=S(rows,r=>r.views),b=S(rows,r=>r.watch),c=S(rows,r=>r.dur);
+  return {cfg,rows,ins:T('Views',a,'n')+T('Watch time',b,'hrs',{noAvg:true})+(c?`Average view duration is ${F('dur',c.last)} (${c.n>1?c.mom!=null?(c.mom>=0?'+':'−')+nf(Math.abs(c.mom)*100,1)+'% MoM':'':''}). `.replace(' ()',''):'')};
+});
+def('yt','y-mon','Monetisation: % of views monetised','area (% monetised) + column (monetised views)',4,()=>{
+  const rows=yS();const A=[ds(rows,'Monetised views',r=>r.monViews,{type:'bar',col:4,fk:'n'}),ds(rows,'% views monetised',r=>r.pMon,{col:2,fk:'p1',axis:'y1',pp:true,fill:true})];
+  const cfg=build(rows,A,{plat:'yt',fy:'n',fy1:'p1',y1max:1,y1min:0});flagMarks(cfg,rows,'yt');
+  const a=S(rows,r=>r.pMon),b=S(rows,r=>r.monViews);
+  return {cfg,rows,ins:T('Share of views monetised',a,'p1',{pp:true})+T('Monetised views',b,'n',{noAvg:true})+PK(a,'p1')};
+});
+def('yt','y-ads','Ad delivery: ad impressions & ad/views ratio','column + line',5,()=>{
+  const rows=yS();const A=[ds(rows,'Ad impressions',r=>r.adImp,{type:'bar',col:5,fk:'n'}),ds(rows,'Ad impressions per view',r=>r.adRatio,{col:3,fk:'x',axis:'y1'})];
+  const cfg=build(rows,A,{plat:'yt',fy:'n',fy1:'x',noZero1:true});flagMarks(cfg,rows,'yt');
+  const a=S(rows,r=>r.adImp),b=S(rows,r=>r.adRatio);
+  return {cfg,rows,ins:T('Ad impressions',a,'n')+T('Ad impressions per view',b,'x')};
+});
+def('yt','y-eng','Engagement: likes, shares, comments & ER%','stacked column + line',1,()=>{
+  const rows=yS();const A=[ds(rows,'Likes',r=>r.likes,{type:'bar',col:0,fk:'n',stack:'e'}),ds(rows,'Shares',r=>r.shares,{type:'bar',col:1,fk:'n',stack:'e'}),ds(rows,'Comments',r=>r.comments,{type:'bar',col:2,fk:'n',stack:'e'}),ds(rows,'Engagement rate (ER)',r=>r.er,{col:4,fk:'p2',axis:'y1',pp:true})];
+  const cfg=build(rows,A,{plat:'yt',stacked:true,fy:'n',fy1:'p2'});flagMarks(cfg,rows,'yt');
+  const a=S(rows,r=>r.actions),b=S(rows,r=>r.er);
+  return {cfg,rows,ins:T('Total engagement actions',a,'n',{noAvg:true})+T('ER',b,'p2',{pp:true})+PK(b,'p2')};
+});
+def('yt','y-subs','Audience growth: subscribers gained','column + line (subs per 1,000 views)',3,()=>{
+  const rows=yS();const A=[ds(rows,'Subscribers gained',r=>r.subs,{type:'bar',col:3,fk:'n'}),ds(rows,'Subs per 1,000 views',r=>div(r.subs,r.views)*1000,{col:4,fk:'x',axis:'y1'})];
+  const cfg=build(rows,A,{plat:'yt',fy:'n',fy1:'x'});flagMarks(cfg,rows,'yt');
+  const a=S(rows,r=>r.subs),b=S(rows,r=>div(r.subs,r.views)*1000);
+  return {cfg,rows,ins:T('Subscribers gained',a,'n')+T('Subs per 1,000 views',b,'x',{noAvg:true})+PK(a,'n')};
+});
+const fS=()=>sel('fta');
+def('yt','y-fta','FTA vs Non-FTA revenue (before tax)','stacked column + Non-FTA share (line)',7,()=>{
+  const rows=fS();const A=[ds(rows,'FTA revenue',r=>r.fRev,{type:'bar',col:7,fk:'rp',stack:'r'}),ds(rows,'Non-FTA (+mirroring) revenue',r=>r.nRev,{type:'bar',col:1,fk:'rp',stack:'r'}),ds(rows,'Non-FTA share of revenue',r=>r.nShare,{col:3,fk:'p1',axis:'y1',pp:true})];
+  const cfg=build(rows,A,{stacked:true,fy:'rp',fy1:'p1',y1min:0});
+  const a=S(rows,r=>r.fRev),b=S(rows,r=>r.nRev),c=S(rows,r=>r.nShare);
+  let ins=T('FTA revenue',a,'rp',{noAvg:true})+T('Non-FTA revenue',b,'rp',{noAvg:true})+(c?`Non-FTA share is ${F('p1',c.last)} (${pp(c.last-c.avg)} vs average). `:'');
+  const j=g('fta','2026-01'),pre=g('fta','2025-12');if(j&&c&&c.lr.m>='2026-01')ins+=`The workbook notes that mirroring stopped in Jan-26. `;
+  return {cfg,rows,ins};
+},()=>D.fta.length>0);
+def('yt','y-fta2','FTA vs Non-FTA productivity: views per video','line',6,()=>{
+  const rows=fS();const A=[ds(rows,'FTA views / video',r=>r.fvv,{col:7,fk:'n'}),ds(rows,'Non-FTA views / video',r=>r.nvv,{col:1,fk:'n'}),ds(rows,'FTA videos',r=>r.fVid,{type:'bar',col:2,fk:'n',axis:'y1'}),ds(rows,'Non-FTA videos',r=>r.nVid,{type:'bar',col:6,fk:'n',axis:'y1'})];
+  const cfg=build(rows,A,{fy:'n',fy1:'n'});
+  const a=S(rows,r=>r.fvv),b=S(rows,r=>r.nvv),c=S(rows,r=>r.nVid),d=S(rows,r=>r.fVid);
+  return {cfg,rows,ins:T('FTA views per video',a,'n',{noAvg:true})+T('Non-FTA views per video',b,'n',{noAvg:true})+(c&&d?`Non-FTA publishes ${F('p1',c.last/(c.last+d.last))} of videos. `:'')+'FTA/Non-FTA data covers '+COV('fta')+' only. '};
+},()=>D.fta.length>0);
+
+/* ===== WEBSITE ===== */
+const wS=()=>sel('web');
+def('web','w-rev','Revenue & pageviews','column (revenue) + line (pageviews)',0,()=>{
+  const rows=wS();const A=[ds(rows,'Programmatic revenue',r=>r.rev,{type:'bar',col:0,fk:'rp'}),ds(rows,'Pageviews',r=>r.pv,{col:4,fk:'n',axis:'y1'})];
+  const cfg=build(rows,A,{plat:'web',fy:'rp',fy1:'n'});flagMarks(cfg,rows,'web');
+  const a=S(rows,r=>r.rev),b=S(rows,r=>r.pv);
+  return {cfg,rows,ins:T('Revenue',a,'rp')+T('Pageviews',b,'n',{noAvg:true})+REL(a,b,'Revenue','pageviews')+CORR(rows,r=>r.rev,r=>r.pv,'revenue','pageviews')};
+});
+def('web','w-prod','Productivity: articles published & revenue per article','column (articles) + line (revenue/article)',1,()=>{
+  const rows=wS();const A=[ds(rows,'Articles published',r=>r.art,{type:'bar',col:1,fk:'n'}),ds(rows,'Revenue / article',r=>r.rpa,{col:0,fk:'rp',axis:'y1'})];
+  const cfg=build(rows,A,{plat:'web',fy:'n',fy1:'rp'});flagMarks(cfg,rows,'web');
+  const a=S(rows,r=>r.art),b=S(rows,r=>r.rpa);
+  return {cfg,rows,ins:T('Articles published',a,'n')+T('Revenue per article',b,'rp')+REL(a,b,'Output','yield per article')+PK(b,'rp')};
+});
+def('web','w-yield','Traffic productivity: pageviews per article & revenue per PV','column + line',2,()=>{
+  const rows=wS();const A=[ds(rows,'Pageviews / article',r=>r.pva,{type:'bar',col:2,fk:'n'}),ds(rows,'Revenue / pageview',r=>r.rpv,{col:4,fk:'rpv',axis:'y1'})];
+  const cfg=build(rows,A,{plat:'web',fy:'n',fy1:'rpv'});flagMarks(cfg,rows,'web');
+  const a=S(rows,r=>r.pva),b=S(rows,r=>r.rpv);
+  return {cfg,rows,ins:T('Pageviews per article',a,'n')+T('Revenue per pageview',b,'rpv')+PK(b,'rpv')};
+});
+def('web','w-aud','Audience: users, sessions & engagement rate','grouped column + line',3,()=>{
+  const rows=wS();const A=[ds(rows,'Total users',r=>r.users,{type:'bar',col:3,fk:'n'}),ds(rows,'Sessions',r=>r.sess,{type:'bar',col:0,fk:'n'}),ds(rows,'Engaged-session rate',r=>r.engR,{col:5,fk:'p1',axis:'y1',pp:true})];
+  const cfg=build(rows,A,{plat:'web',fy:'n',fy1:'p1',y1max:1,y1min:0});flagMarks(cfg,rows,'web');
+  const a=S(rows,r=>r.users),b=S(rows,r=>r.sess),c=S(rows,r=>r.engR);
+  return {cfg,rows,ins:T('Users',a,'n',{noAvg:true})+T('Sessions',b,'n',{noAvg:true})+T('Engaged-session rate',c,'p1',{pp:true})+(b&&a?`Sessions per user: ${nf(b.last/a.last,2)}. `:'')};
+});
+def('web','w-q','Quality: bounce rate & session duration','line, dual axis',5,()=>{
+  const rows=wS();const A=[ds(rows,'Bounce rate',r=>r.bounce,{col:7,fk:'p1',pp:true}),ds(rows,'Avg session duration',r=>r.dur,{col:2,fk:'dur',axis:'y1'})];
+  const cfg=build(rows,A,{plat:'web',fy:'p1',fy1:'dur',y1max:undefined});flagMarks(cfg,rows,'web');
+  const a=S(rows,r=>r.bounce),b=S(rows,r=>r.dur),c=S(rows,r=>r.pps);
+  return {cfg,rows,ins:T('Bounce rate',a,'p1',{pp:true})+(a&&a.mom!=null?(a.last>a.prev?'(higher is worse). ':'(lower is better). '):'')+T('Average session duration',b,'dur')+(c?`Pages per session: ${nf(c.last,2)}. `:'')};
+});
+const CH=[['news','News'],['bola','Bola'],['sport','Sport'],['daerah','Daerah'],['lifestyle','Lifestyle'],['ekonomi','Ekonomi'],['religi','Religi'],['wp','WP'],['video','Video'],['livestream','Livestream'],['comments','Comments'],['others','Others']];
+def('web','w-ch','Channel mix: share of tracked channel pageviews','100% stacked column',4,()=>{
+  const rows=wS();const A=CH.map((c,i)=>ds(rows,c[1],r=>div(r['ch_'+c[0]],r.chSum),{type:'bar',col:i,fk:'p1',stack:'c',pp:true}));
+  const cfg=build(rows,A,{plat:'web',stacked:true,fy:'p1',ymax:1,ymin:0});
+  const tot=CH.map(c=>({n:c[1],k:c[0],s:rows.reduce((a,r)=>a+(r['ch_'+c[0]]||0),0)}));const all=tot.reduce((a,b)=>a+b.s,0);tot.sort((a,b)=>b.s-a.s);
+  let ins=all?`Across the selection, ${tot[0].n} is the largest tracked channel (${F('p1',tot[0].s/all)} of channel PV), then ${tot[1].n} (${F('p1',tot[1].s/all)}) and ${tot[2].n} (${F('p1',tot[2].s/all)}). `:'';
+  const lr=rows[rows.length-1];if(lr&&lr.prev&&lr.chSum&&lr.prev.chSum){const mv=CH.map(c=>({n:c[1],d:(lr['ch_'+c[0]]/lr.chSum)-(lr.prev['ch_'+c[0]]/lr.prev.chSum)})).sort((a,b)=>b.d-a.d);ins+=`Biggest share gain in ${lr.l}: ${mv[0].n} (${pp(mv[0].d)}); biggest loss: ${mv[mv.length-1].n} (${pp(mv[mv.length-1].d)}). `}
+  return {cfg,rows,ins:ins+'Shares are of the channel columns in the sheet, which do not always sum to total pageviews. '};
+});
+
+/* ===== SOCIAL ===== */
+function socCards(){
+ const sc=(id,title,sub,ci,metric,fk,o={})=>def('soc',id,title,sub,ci,()=>{
+   const rows=sel('x'),ps=socSel().filter(p=>!o.only||o.only.includes(p));if(!ps.length)return null;
+   const A=ps.map(p=>ds(rows,PLAT[p],r=>v(p,r,metric),{type:o.type||'line',col:PC[p].replace('--c','')*1-1,fk,pp:o.pp,stack:o.stack}));
+   const cfg=build(rows,A,{fy:fk,log:o.log,stacked:!!o.stack,ty:o.log?'log scale':undefined,noZero:o.noZero});
+   const st=ps.map(p=>({p,s:S(rows,r=>v(p,r,metric))})).filter(x=>x.s);
+   let ins=o.ins?o.ins(st,fk):'';
+   return {cfg,rows,ins};
+ },()=>socSel().filter(p=>!o.only||o.only.includes(p)).length>0);
+ const rank=(st,fk,name,o={})=>{
+   if(!st.length)return '';const s=st.slice().sort((a,b)=>b.s.last-a.s.last);const l=s[0],w=s[s.length-1];
+   let t=`In ${l.s.lr.l}, ${PLAT[l.p]} led ${name} at ${F(fk,l.s.last)}`+(s.length>1?` and ${PLAT[w.p]} was lowest at ${F(fk,w.s.last)}. `:'. ');
+   const mv=st.filter(x=>x.s.prev!=null).map(x=>({p:x.p,d:o.pp?x.s.last-x.s.prev:x.s.mom})).sort((a,b)=>b.d-a.d);
+   if(mv.length>1)t+=`Largest MoM ${o.pp?'gain':'increase'}: ${PLAT[mv[0].p]} (${o.pp?pp(mv[0].d):pc(mv[0].d)}); weakest: ${PLAT[mv[mv.length-1].p]} (${o.pp?pp(mv[mv.length-1].d):pc(mv[mv.length-1].d)}). `;
+   else if(mv.length===1)t+=`${PLAT[mv[0].p]} moved ${o.pp?pp(mv[0].d):pc(mv[0].d)} MoM. `;
+   return t};
+ sc('s-imp','Impressions / views by platform','multi-line',0,r=>r.imp,'n',{noZero:true,ins:(st,fk)=>rank(st,fk,'impressions')});
+ sc('s-er','Engagement rate by platform','multi-line · engagement ÷ impressions',4,r=>r.er,'p2',{pp:true,ins:(st,fk)=>rank(st,fk,'engagement rate',{pp:true})});
+ sc('s-post','Posts published by platform','grouped column',1,r=>r.posts,'n',{type:'bar',ins:(st,fk)=>rank(st,fk,'posting volume')});
+ sc('s-ipp','Productivity: impressions per post','line · log scale',2,r=>r.ipp,'n',{log:true,ins:(st,fk)=>rank(st,fk,'impressions per post')+'Log scale keeps small and large accounts comparable. '});
+ sc('s-epp','Productivity: engagement per post','line · log scale',3,r=>r.epp,'n',{log:true,ins:(st,fk)=>rank(st,fk,'engagement per post')});
+ sc('s-fol','Followers by platform','line',5,r=>r.fol,'n',{noZero:true,ins:(st,fk)=>rank(st,fk,'follower base')});
+ sc('s-net','Net follower adds per month','grouped column · change vs previous month',6,r=>r.net,'n',{type:'bar',ins:(st,fk)=>{const s=st.filter(x=>ok(x.s.last));if(!s.length)return '';const b=s.slice().sort((a,c)=>c.s.last-a.s.last)[0];return `${PLAT[b.p]} added the most followers in ${b.s.lr.l} (${(b.s.last>=0?'+':'−')+fN(Math.abs(b.s.last))}). `+s.filter(x=>x.s.last<0).map(x=>`${PLAT[x.p]} lost ${fN(Math.abs(x.s.last))}. `).join('')}});
+ sc('s-reach','Reach (Instagram & Facebook)','line',7,r=>r.reach,'n',{only:['ig','fb'],noZero:true,ins:(st,fk)=>rank(st,fk,'reach')});
+}
+socCards();
+const FMTS=[['igr','Reel',4],['igc','Carousel',2],['igi','Image',0]];
+def('soc','s-fmt','Instagram format mix: impressions','stacked column · Reel / Carousel / Image',4,()=>{
+  const rows=sel('igr');const A=FMTS.map(f=>ds(rows,f[1],r=>v(f[0],r,x=>x.imp),{type:'bar',col:f[2],fk:'n',stack:'f'}));
+  const cfg=build(rows,A,{stacked:true,fy:'n'});
+  const tot=r=>FMTS.reduce((a,f)=>a+(v(f[0],r,x=>x.imp)||0),0);const lr=rows[rows.length-1];
+  const sh=FMTS.map(f=>({n:f[1],s:rows.reduce((a,r)=>a+(v(f[0],r,x=>x.imp)||0),0)}));const all=sh.reduce((a,b)=>a+b.s,0);sh.sort((a,b)=>b.s-a.s);
+  return {cfg,rows,ins:lr?`${sh[0].n} generated ${F('p1',sh[0].s/all)} of Instagram impressions across the selection, ${sh[1].n} ${F('p1',sh[1].s/all)} and ${sh[2].n} ${F('p1',sh[2].s/all)}. Format data covers ${COV('igr')} only. `:''};
+},()=>state.plat.has('ig'));
+def('soc','s-fer','Instagram format quality: engagement rate','line',6,()=>{
+  const rows=sel('igr');const A=FMTS.map(f=>ds(rows,f[1],r=>v(f[0],r,x=>x.er),{col:f[2],fk:'p2',pp:true}));
+  const cfg=build(rows,A,{fy:'p2'});
+  const st=FMTS.map(f=>({n:f[1],s:S(rows,r=>v(f[0],r,x=>x.er))})).filter(x=>x.s).sort((a,b)=>b.s.last-a.s.last);
+  return {cfg,rows,ins:st.length?`In ${st[0].s.lr.l}, ${st[0].n} had the highest engagement rate (${F('p2',st[0].s.last)}) and ${st[st.length-1].n} the lowest (${F('p2',st[st.length-1].s.last)}). `+st.map(x=>x.s.prev!=null?`${x.n} ${pp(x.s.last-x.s.prev)} MoM. `:'').join(''):''};
+},()=>state.plat.has('ig'));
+def('soc','s-fpp','Instagram format productivity: impressions per post','column · Reel / Carousel / Image',7,()=>{
+  const rows=sel('igr');const A=FMTS.map(f=>ds(rows,f[1],r=>v(f[0],r,x=>x.ipp),{type:'bar',col:f[2],fk:'n'}));
+  const cfg=build(rows,A,{fy:'n'});
+  const st=FMTS.map(f=>({n:f[1],s:S(rows,r=>v(f[0],r,x=>x.ipp)),p:S(rows,r=>v(f[0],r,x=>x.posts))})).filter(x=>x.s).sort((a,b)=>b.s.last-a.s.last);
+  return {cfg,rows,ins:st.length?`${st[0].n} earned ${fN(st[0].s.last)} impressions per post in ${st[0].s.lr.l}, ${nf(st[0].s.last/st[st.length-1].s.last,1)}× the ${st[st.length-1].n} level (${fN(st[st.length-1].s.last)}). Posting volume: `+st.map(x=>x.p?`${x.n} ${fN(x.p.last)}`:'').filter(Boolean).join(', ')+'. ':''};
+},()=>state.plat.has('ig'));
+
+/* ---------- KPIs ---------- */
+function kpis(){
+  const out=[];
+  const add=(label,s,fk,col,o={})=>{if(s)out.push({label,s,fk,col,o})};
+  const wr=state.plat.has('web')?sel('web'):[],yr=state.plat.has('yt')?sel('yt'):[];
+  if(state.plat.has('yt')&&state.plat.has('web')){const rows=mkRows([...new Set([...wr,...yr].map(r=>r.m))].sort());add('Total tracked revenue (YouTube + Website)',S(rows,r=>(g('yt',r.m)?ytRev(g('yt',r.m)):0)+(g('web',r.m)?g('web',r.m).rev:0)),'rp','--c4')}
+  if(yr.length){add('YouTube revenue',S(yr,ytRev),'rp','--c8');add('YouTube revenue / video',S(yr,ytRvid),'rp','--c2');add('YouTube views',S(yr,r=>r.views),'n','--c3');add('Videos published',S(yr,r=>r.vid),'n','--c1')}
+  if(wr.length){add('Website revenue',S(wr,r=>r.rev),'rp','--c1');add('Website revenue / article',S(wr,r=>r.rpa),'rp','--c5');add('Website pageviews',S(wr,r=>r.pv),'n','--c7');add('Articles published',S(wr,r=>r.art),'n','--c6')}
+  const ps=socSel();if(ps.length){const rows=sel('x');
+    const tI=r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.imp)||0),0),tE=r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.eng)||0),0),tP=r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.posts)||0),0);
+    add('Social impressions / views ('+ps.length+' platform'+(ps.length>1?'s':'')+')',S(rows,tI),'n','--c5');
+    add('Social engagement rate (blended)',S(rows,r=>div(tE(r),tI(r))),'p2','--c4',{pp:true});
+    add('Social impressions per post',S(rows,r=>div(tI(r),tP(r))),'n','--c3');
+    add('Social followers (combined)',S(rows,r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.fol)||0),0)),'n','--c7')}
+  return out;
+}
+function spark(vals,color){if(vals.length<2)return '';const w=120,h=26,mn=Math.min(...vals),mx=Math.max(...vals),rg=mx-mn||1;const pts=vals.map((x,i)=>[i/(vals.length-1)*(w-4)+2,h-3-(x-mn)/rg*(h-6)]);
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/><circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="3" fill="${color}"/></svg>`}
+
+/* ---------- render ---------- */
+function renderKPIs(){
+  const box=$('#kpis');box.innerHTML='';const list=kpis();
+  list.forEach(k=>{const c=css(k.col),s=k.s,d=el('div','kpi');d.style.setProperty('--kc',c);
+    let mom='<span class="flat">no prior month</span>';
+    if(s.prev!=null){const x=k.o.pp?s.last-s.prev:s.mom,cls=x>0?'up':x<0?'down':'flat';mom=`<span class="${cls}">${arrow(x)} ${k.o.pp?pp(x):pc(x)} MoM</span>`}
+    let yo='';if(state.yoy){const x=k.o.pp?s.yoyD:s.yoy;yo=x==null?`<div class="d"><span class="flat">YoY n/a (no ${pyl(s.lr)})</span></div>`:`<div class="d"><span class="${x>0?'up':x<0?'down':'flat'}">${arrow(x)} ${k.o.pp?pp(x):pc(x)} YoY</span> <span class="flat">vs ${pyl(s.lr)}</span></div>`}
+    d.innerHTML=`<div class="l">${k.label}</div><div class="v">${F(k.fk,s.last)}</div><div class="d">${mom}</div>${yo}<div class="s">${s.lr.l}${s.n>1?' · avg '+F(k.fk,s.avg)+' ('+(k.o.pp?pp(s.last-s.avg):pc(s.vsAvg))+')':''}</div>${spark(s.vals,c)}`;box.appendChild(d)});
+  // headlines
+  const hl=$('#hl');const mv=list.filter(k=>k.s.prev!=null&&k.s.mom!=null&&!k.o.pp).sort((a,b)=>Math.abs(b.s.mom)-Math.abs(a.s.mom)).slice(0,3);
+  const lines=[];
+  if(list.length){const L=list[0].s.lr.l;lines.push(`<b>Reporting month ${L}.</b> ${mv.map(k=>`${k.label} ${k.s.mom>=0?'rose':'fell'} ${nf(Math.abs(k.s.mom)*100,1)}% MoM to ${F(k.fk,k.s.last)}`).join('; ')}.`)}
+  if(state.yoy){const yy=list.filter(k=>k.s.yoy!=null&&!k.o.pp).sort((a,b)=>Math.abs(b.s.yoy)-Math.abs(a.s.yoy)).slice(0,3);
+    if(yy.length)lines.push(`<b>Year on year (${yy[0].s.lr.l} vs ${pyl(yy[0].s.lr)}).</b> ${yy.map(k=>`${k.label} ${k.s.yoy>=0?'up':'down'} ${nf(Math.abs(k.s.yoy)*100,1)}% (${F(k.fk,k.s.last)} vs ${F(k.fk,k.s.py)})`).join('; ')}.`);
+    else lines.push('Year on year: no prior-year month is available in the file for the selected months.')}
+  const fl=[];['yt','web'].forEach(p=>{if(state.plat.has(p))flagText(p,sel(p)).forEach(t=>fl.push(t))});
+  fl.forEach(t=>lines.push(`<span style="color:var(--warn)">${t}</span>`));
+  hl.innerHTML=`<h2>Headlines <span class="tag">auto-generated from the current filters</span></h2><ul>${lines.map(l=>`<li>${l}</li>`).join('')}</ul>`;
+}
+function makeCard(d){
+  const c=el('div','card');c.style.setProperty('--cc',pal(d.ci));
+  c.innerHTML=`<div class="t"><span>${d.title}</span><em>${d.sub}</em></div><div class="cv"><canvas role="img" aria-label="${d.title}"></canvas><div class="empty">No data for this chart in the selected period.</div></div><div class="yn" hidden></div><div class="ins"><b>Key insight</b><span class="txt"></span></div>`;
+  d.card=c;return c}
+function renderCharts(){
+  Object.values(charts).forEach(c=>c.destroy());charts={};
+  defs.forEach(d=>{if(!d.card){d.card=makeCard(d);$('#g-'+d.sec).appendChild(d.card)}});
+  defs.forEach(d=>{
+    const visible=d.vis();d.card.hidden=!visible;if(!visible)return;
+    let res=null;try{res=d.fn()}catch(e){console.error(d.id,e)}
+    const txt=d.card.querySelector('.txt'),ins=d.card.querySelector('.ins');
+    if(!res||!res.rows||!res.rows.length){d.card.classList.add('noData');txt.textContent='No months in the selected filter have data for this chart. Widen the Year or Month selection.';return}
+    d.card.classList.remove('noData');
+    const cv=d.card.querySelector('canvas');charts[d.id]=new Chart(cv,res.cfg);
+    const plat=res.cfg._plat;let html=res.ins.trim();
+    ins.querySelector('.txt').innerHTML=html.replace(/</g,'&lt;');
+    ins.querySelectorAll('.w,.y').forEach(n=>n.remove());
+    const yn=d.card.querySelector('.yn'),hasPY=res.cfg.data.datasets.some(q=>q.isPY);
+    yn.hidden=!state.yoy;yn.textContent=hasPY?'Solid = selected months · dashed line / faded bars = same month prior year (YoY)':'YoY on: no prior-year data in the file for these months.';
+    if(state.yoy){const yt=d.id==='e-tgt'?'':yoyIns(res.cfg,res.rows);if(yt){const y=el('span','y');y.innerHTML='<b>YoY</b> '+yt.replace(/</g,'&lt;');ins.appendChild(y)}}
+    if(plat)flagText(plat,res.rows).forEach(t=>{const w=el('span','w');w.textContent=t;ins.appendChild(w)});
+  });
+}
+/* ---------- MoM tables ---------- */
+const TAB={
+ yt:[['Revenue',ytRev,'rp'],['Videos published',r=>r.vid,'n'],['Revenue / video',ytRvid,'rp'],['Revenue / 1,000 views',ytRpm,'rp'],['Views',r=>r.views,'n'],['Views / video',r=>div(r.views,r.vid),'n'],['Impressions',r=>r.imp,'n'],['CTR',r=>r.ctr,'p1','pp'],['Avg view duration',r=>r.dur,'dur'],['Watch time (hours)',r=>r.watch,'hrs'],['Views monetised',r=>r.monViews,'n'],['% views monetised',r=>r.pMon,'p1','pp'],['CPM',r=>r.cpm,'rp'],['Ad impressions',r=>r.adImp,'n'],['Ad impressions per view',r=>r.adRatio,'x'],['Subscribers gained',r=>r.subs,'n'],['Likes',r=>r.likes,'n'],['Shares',r=>r.shares,'n'],['Comments',r=>r.comments,'n'],['All engagement actions',r=>r.actions,'n'],['Engagement rate (ER)',r=>r.er,'p2','pp']],
+ fta:[['FTA videos',r=>r.fVid,'n'],['FTA views / video',r=>r.fvv,'n'],['FTA revenue',r=>r.fRev,'rp'],['Non-FTA videos',r=>r.nVid,'n'],['Non-FTA views / video',r=>r.nvv,'n'],['Non-FTA revenue',r=>r.nRev,'rp'],['Non-FTA share of revenue',r=>r.nShare,'p1','pp']],
+ web:[['Programmatic revenue',r=>r.rev,'rp'],['Articles published',r=>r.art,'n'],['Revenue / article',r=>r.rpa,'rp'],['Pageviews',r=>r.pv,'n'],['Pageviews / article',r=>r.pva,'n'],['Revenue / pageview',r=>r.rpv,'rpv'],['Total users',r=>r.users,'n'],['Sessions',r=>r.sess,'n'],['Engaged-session rate',r=>r.engR,'p1','pp'],['Pages per session',r=>r.pps,'x'],['Avg session duration',r=>r.dur,'dur'],['Bounce rate (lower is better)',r=>r.bounce,'p1','pp','lb']],
+ soc:[['Impressions / views',r=>r.imp,'n'],['Posts published',r=>r.posts,'n'],['Engagement',r=>r.eng,'n'],['Engagement rate',r=>r.er,'p2','pp'],['Impressions / post',r=>r.ipp,'n'],['Engagement / post',r=>r.epp,'n'],['Followers',r=>r.fol,'n'],['Net follower adds',r=>r.net,'n'],['Reach',r=>r.reach,'n']],
+ fmt:[['Impressions',r=>r.imp,'n'],['Posts',r=>r.posts,'n'],['Engagement rate',r=>r.er,'p2','pp'],['Impressions / post',r=>r.ipp,'n']]
+};
+function tableFor(rows,metrics){
+  if(!rows.length)return null;const L=rows[rows.length-1];
+  let h=`<div class="tw"><table><thead><tr><th>Metric</th><th>Monthly avg (${rows.length} mo)</th><th>${L.prev?L.prev.l:'Previous'}</th><th>${L.l}</th><th>MoM</th><th>Latest vs avg</th>${state.yoy?`<th>${pyl(L)} (PY)</th><th>YoY</th><th>Avg PY (same months)</th><th>Avg YoY</th>`:''}</tr></thead><tbody>`;
+  metrics.forEach(m=>{const s=S(rows,m[1]);if(!s)return;const isPP=m[3]==='pp',lb=m[4]==='lb';
+    const x=isPP?(s.prev!=null?s.last-s.prev:null):s.mom,cls=x==null||x===0?'flat':((x>0)!==lb?'up':'down');
+    const va=isPP?(s.n>1?s.last-s.avg:null):s.vsAvg,cv=va==null?'flat':((va>0)!==lb?'up':'down');
+    h+=`<tr><td>${m[0]}</td><td>${F(m[2],s.avg)}</td><td>${s.prev!=null?F(m[2],s.prev):'–'}</td><td>${F(m[2],s.last)}</td><td class="${cls}">${x==null?'n/a':arrow(x)+' '+(isPP?pp(x):pc(x))}</td><td class="${cv}">${va==null||s.n<2?'n/a':(isPP?pp(va):pc(va))}</td>`;
+    if(state.yoy){const yx=isPP?s.yoyD:s.yoy,yc=yx==null||yx===0?'flat':((yx>0)!==lb?'up':'down'),ya=isPP?s.avgYoYD:s.avgYoY,yac=ya==null||ya===0?'flat':((ya>0)!==lb?'up':'down');
+      h+=`<td>${s.py!=null?F(m[2],s.py):'–'}</td><td class="${yc}">${yx==null?'n/a':arrow(yx)+' '+(isPP?pp(yx):pc(yx))}</td><td>${s.avgPY!=null&&s.nB?F(m[2],s.avgPY)+(s.nB<s.n?' ('+s.nB+' mo)':''):'–'}</td><td class="${yac}">${ya==null?'n/a':(isPP?pp(ya):pc(ya))}</td>`}
+    h+='</tr>'});
+  return h+'</tbody></table></div>'}
+function renderTables(){
+  const box=$('#tables');box.innerHTML='';
+  const add=(title,rows,metrics)=>{const t=tableFor(rows,metrics);if(!t)return;const d=el('details');d.open=true;d.innerHTML=`<summary>${title}<small>latest ${rows[rows.length-1].l} vs ${rows[rows.length-1].prev?rows[rows.length-1].prev.l:'n/a'}</small></summary>${t}`;box.appendChild(d)};
+  if(state.plat.has('yt')){add('YouTube',sel('yt'),TAB.yt);add('YouTube · FTA vs Non-FTA',sel('fta'),TAB.fta)}
+  if(state.plat.has('web'))add('Website',sel('web'),TAB.web);
+  socSel().forEach(p=>{add(PLAT[p],sel(p),TAB.soc.filter(m=>p==='ig'||p==='fb'||m[0]!=='Reach'));});
+  if(state.plat.has('ig'))FMTS.forEach(f=>add('Instagram · '+f[1],sel(f[0]),TAB.fmt));
+}
+function renderNotes(){
+  const n=[];
+  n.push(`<li><b>Method.</b> Monthly average = mean of the monthly values inside your Year/Month selection (ratios such as revenue per video are averaged as monthly ratios). MoM compares the latest selected month with the previous calendar month in the file, even if that month is not selected. Rate metrics (CTR, ER, % monetised, bounce) show MoM in percentage points (pp).</li>`);
+  n.push(`<li><b>Revenue basis.</b> YouTube revenue defaults to before tax with an after-tax toggle. Management summaries have reported YouTube revenue after tax, so use the toggle when reconciling to them.${D.fta.length?' FTA/Non-FTA revenue is before tax.':''}</li>`);
+  n.push(`<li><b>Year on year (YoY).</b> Every chart, KPI and table compares each month with the same calendar month one year earlier (e.g. Sep-26 vs Sep-25); dashed lines and faded bars show the prior year, and tooltips show the YoY change. Comparable from: YouTube ${plus12(D.yt[0].m)}, Website ${plus12(D.web[0].m)}, Social ${plus12(D.x[0].m)}${D.fta.length?', FTA/Non-FTA '+plus12(D.fta[0].m):''}. Months without a prior-year value show no comparison. Use the “YoY vs prior year” button to switch it off.</li>`);
+  n.push(`<li><b>Social revenue.</b> Only YouTube and Website carry revenue. Social productivity uses impressions and engagement per post. Engagement rate is recomputed as engagement ÷ impressions (matches the sheet's % ER to within rounding).</li>`);
+  FLAGS_ALL().forEach(t=>n.push(`<li><b>⚠ Data check.</b> ${t}</li>`));
+  n.push(`<li><b>Cleaning applied.</b> ${D._notes.map(x=>x.replace(/</g,'&lt;')).join('; ')}. TikTok zero rows (Jan–Jun 2024) are excluded from charts.</li>`);
+  n.push(`<li><b>Coverage.</b> YouTube ${COV('yt')} · Website ${COV('web')} · Social ${COV('x')}${D.fta.length?' · FTA/Non-FTA '+COV('fta'):''} · Instagram formats ${COV('igr')}.${D._meta&&D._meta.hasTargets?' Targets exist only in the SUMMARY (Feb) sheet.':''}${D.fta.length?'':' The workbook no longer contains FTA/Non-FTA or target sheets, so those charts are hidden.'}</li>`);
+  n.push(`<li><b>Channel mix.</b> Website channel columns do not always add up to total pageviews, so channel shares are shares of the tracked channels only.</li>`);
+  $('#notes').innerHTML=n.join('');
+}
+function FLAGS_ALL(){const a=[];['yt','web'].forEach(p=>Object.keys(FLAGS[p]).forEach(m=>a.push(PLAT[p]+' '+g(p,m).l+': '+FLAGS[p][m].replace(/^Data check: /,''))));return a}
+
+/* ---------- filter UI ---------- */
+function buildFilters(){
+  const set=(host,items,key,all,fmt)=>{
+    const h=$(host);h.querySelectorAll('.chip').forEach(c=>c.remove());
+    const S_=state[key];
+    const allB=el('button','chip','All');allB.type='button';allB.setAttribute('aria-pressed',items.every(i=>S_.has(i[0]))?'true':'false');
+    allB.onclick=()=>{if(items.every(i=>S_.has(i[0])))S_.clear();else items.forEach(i=>S_.add(i[0]));update()};h.appendChild(allB);
+    items.forEach(i=>{const b=el('button','chip'+(i[2]?' '+i[2]:''),i[1]);b.type='button';b.setAttribute('aria-pressed',S_.has(i[0])?'true':'false');if(i[2])b.title='No data in the selected year(s)/platform(s)';b.onclick=()=>{if(S_.has(i[0]))S_.delete(i[0]);else S_.add(i[0]);update()};h.appendChild(b)});
+  };
+  set('#f-plat',Object.keys(PLAT).map(k=>[k,PLAT[k]]),'plat');
+  const years=[...new Set(['yt','web','ig'].flatMap(s=>D[s].map(r=>String(r.y))))].sort();
+  set('#f-year',years.map(y=>[y,y]),'years');
+  const have=new Set();Object.keys(PLAT).filter(p=>state.plat.has(p)).forEach(p=>(D[p]||[]).forEach(r=>{if(state.years.has(String(r.y)))have.add(r.mo)}));
+  set('#f-month',MN.map((m,i)=>[i+1,m,have.has(i+1)?'':'nodata']),'months');
+  const yx=$('#f-yoy');yx.innerHTML='';{const b=el('button','chip','YoY vs prior year');b.type='button';b.setAttribute('aria-pressed',state.yoy?'true':'false');b.onclick=()=>{state.yoy=!state.yoy;update()};yx.appendChild(b)}
+  const tx=$('#f-tax');tx.innerHTML='';[['before','Before tax'],['after','After tax']].forEach(t=>{const b=el('button','chip',t[1]);b.type='button';b.setAttribute('aria-pressed',state.tax===t[0]?'true':'false');b.onclick=()=>{state.tax=t[0];update()};tx.appendChild(b)});
+}
+function update(){
+  buildFilters();
+  const empty=!state.plat.size||!state.years.size||!state.months.size;
+  $('#empty').hidden=!empty;$('#main').hidden=empty;
+  const act=Object.keys(PLAT).filter(p=>state.plat.has(p));
+  const rowsAll=act.flatMap(p=>sel(p));const nm=new Set(rowsAll.map(r=>r.m)).size;
+  const keys=[...new Set(rowsAll.map(r=>r.m))].sort();
+  $('#status').textContent=empty?'':(keys.length?`${keys.length} month${keys.length>1?'s':''} · ${g0(keys[0])} – ${g0(keys[keys.length-1])}`:'no data in selection');
+  if(empty)return;
+  $('#s-yt').hidden=!state.plat.has('yt');$('#s-web').hidden=!state.plat.has('web');$('#s-soc').hidden=!socSel().length;
+  $('#s-exec').hidden=!(state.plat.has('yt')||state.plat.has('web')||socSel().length);
+  $('#exec-sub').textContent='Latest selected month vs previous month (MoM), and vs the average of the selected months';
+  $('#soc-sub').textContent='Source sheet: Socmed · showing '+socSel().map(p=>PLAT[p]).join(', ');
+  renderKPIs();renderCharts();renderTables();
+}
+function g0(k){const t=ym(k);return MN[t.mo-1]+'-'+String(t.y).slice(2)}
+$('#reset').onclick=()=>{state.plat=new Set(Object.keys(PLAT));state.years=new Set([LATEST_Y]);state.months=new Set([1,2,3,4,5,6,7,8,9,10,11,12]);state.tax='before';state.yoy=true;update()};
+function boot(){
+  if(typeof Chart==='undefined'){$('#main').innerHTML='<div class="msg">The chart library could not be loaded. Check the internet connection and reload the page.</div>';return}
+  Chart.defaults.font.family=getComputedStyle(document.body).fontFamily;Chart.defaults.color=css('--muted');
+  const M=D._meta||{},lastK=[...D.yt,...D.web].map(r=>r.m).sort().pop(),fmt=t=>t?t.replace('T',' ').replace('Z',' UTC'):'n/a';
+  $('#asof').textContent=`Data as of ${g0(lastK)} · source: ${M.source||'workbook'} · source updated ${fmt(M.sourceModified)} · dashboard built ${fmt(M.extractedAt)}`;
+  $('#foot-src').textContent=`Created by AI-Cloud · Source: ${M.source||'workbook'} (data through ${g0(lastK)})`;
+  $('#yt-src').textContent='Source sheets: '+((M.sheets||[]).filter(n=>/youtube/i.test(n)).join(', ')||'Youtube(LMK)');
+  renderNotes();update();
+  let tm;const re=()=>{clearTimeout(tm);tm=setTimeout(()=>{Chart.defaults.color=css('--muted');renderCharts();renderKPIs()},60)};
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',re);
+  new MutationObserver(re).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
+boot();
+})();
