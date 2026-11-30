@@ -1,13 +1,17 @@
 <div class="wrap">
-<div class="copyright"><b>2026 Copyright - Awan Karnadjaya</b></div>
+<div class="topbar">
+  <div class="copyright"><b>Copyright © 2026 Awan Karnadjaya-MKN</b></div>
+  <div class="logos" role="group" aria-label="tvOne, OMD"><span class="logo logo-tv"><img src="__LOGO_TVONE__" alt="tvOne"></span><span class="logo logo-omd"><img src="__LOGO_OMD__" alt="OMD - PT. One Media Digital"></span></div>
+</div>
 <header>
   <div><h1><span data-i="OMD Monthly Performance Dashboard">OMD Monthly Performance Dashboard</span> <span class="by">Created by AI-Cloud</span> <span class="ver">__DASH_VERSION__</span></h1>
   <p id="cover">tvOnenews.com · YouTube · Instagram · Facebook · TikTok · X (Twitter)</p><p class="tag" id="asof" style="display:inline-block;margin-top:6px"></p></div>
   <span class="tag" data-i="Revenue in IDR · jt = million · M = billion (miliar) · rb = thousand">Revenue in IDR · jt = million · M = billion (miliar) · rb = thousand</span>
 </header>
-<nav class="nav" aria-label="Pages"><a href="__HOME_HREF__" class="__NAV_HOME__" data-i="Home">Home</a><a href="__DEPTH_HREF__" class="__NAV_DEPTH__" data-i="In-Depth Analysis">In-Depth Analysis</a><div class="lang" role="group" aria-label="Language / Bahasa"><button type="button" id="lang-en" class="chip" aria-pressed="true" title="English">ENG</button><button type="button" id="lang-id" class="chip" aria-pressed="false" title="Bahasa Indonesia">IND</button></div></nav>
+<nav class="nav" aria-label="Pages"><a href="#home" id="nav-home" class="on" data-i="Home">Home</a><a href="#in-depth" id="nav-depth" data-i="In-Depth Analysis">In-Depth Analysis</a><div class="lang" role="group" aria-label="Language / Bahasa"><button type="button" id="lang-en" class="chip" aria-pressed="true" title="English">ENG</button><button type="button" id="lang-id" class="chip" aria-pressed="false" title="Bahasa Indonesia">IND</button></div></nav>
 
-<div class="band band-deep"><h2 data-i="IN-DEPTH ANALYSIS">IN-DEPTH ANALYSIS</h2><a class="bandlink" href="__HOME_HREF__" data-i="← Back to Home">← Back to Home</a></div>
+<div class="band band-exec" id="band-home"><h2 data-i="EXECUTIVE DASHBOARD">EXECUTIVE DASHBOARD</h2><a class="bandlink" href="#in-depth" data-i="Open in-depth analysis →">Open in-depth analysis →</a></div>
+<div class="band band-deep" id="band-depth" hidden><h2 data-i="IN-DEPTH ANALYSIS">IN-DEPTH ANALYSIS</h2><a class="bandlink" href="#home" data-i="← Back to Home">← Back to Home</a></div>
 <div class="filters" role="group" aria-label="Filters">
   <div class="frow" id="f-plat"><b data-i="Platform">Platform</b></div>
   <div class="frow" id="f-year"><b data-i="Year">Year</b></div>
@@ -16,7 +20,18 @@
 </div>
 <div id="empty" class="msg" hidden data-i="Select at least one platform, year and month to see results.">Select at least one platform, year and month to see results.</div>
 
-<div id="main">
+<div id="view-home">
+<div id="main-home">
+<section class="hl" aria-label="Headlines" id="hl"></section>
+<section aria-label="Executive summary" class="sec" id="s-exec" style="--sc:var(--c4)">
+  <div class="sec-h"><h2 data-i="Executive summary">Executive summary</h2><span id="exec-sub"></span></div>
+  <div class="kpis" id="kpis"></div>
+</section>
+</div>
+</div>
+
+<div id="view-depth" hidden>
+<div id="main-depth">
 <section aria-label="Portfolio charts" class="sec" id="s-port" style="--sc:var(--c4)">
   <div class="sec-h"><h2 data-i="1 · Portfolio charts">1 · Portfolio charts</h2><span data-i="Revenue, productivity, social reach and target tracking across platforms">Revenue, productivity, social reach and target tracking across platforms</span></div>
   <div class="grid" id="g-exec"></div>
@@ -42,5 +57,6 @@
   <h2 data-i="Data notes & method">Data notes &amp; method</h2>
   <ul class="notes" id="notes"></ul>
 </section>
-<footer><span id="foot-src"></span><span data-i="Hover any chart for data points.">Hover any chart for data points.</span></footer>
+</div>
+<footer><span id="foot-src"></span><span id="foot-hint" data-i="Click a KPI card to zoom in; open In-Depth Analysis for charts and tables.">Click a KPI card to zoom in; open In-Depth Analysis for charts and tables.</span></footer>
 </div>

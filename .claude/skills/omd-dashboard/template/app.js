@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 const D=/*DATA*/;
-const PAGE='__PAGE__';
+let VIEW=location.hash==='#in-depth'?'depth':'home';
 const MN_EN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MN_ID=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 let MN=MN_EN,LANG='en';
 const I=(en,id)=>LANG==='id'?id:en;
@@ -701,7 +701,7 @@ function buildFilters(){
 function update(){
   buildFilters();
   const empty=!state.plat.size||!state.years.size||!state.months.size;
-  $('#empty').hidden=!empty;$('#main').hidden=empty;
+  $('#empty').hidden=!empty;$('#main-home').hidden=empty;$('#main-depth').hidden=empty;
   const act=Object.keys(PLAT).filter(p=>state.plat.has(p));
   const rowsAll=act.flatMap(p=>sel(p));const nm=new Set(rowsAll.map(r=>r.m)).size;
   const keys=[...new Set(rowsAll.map(r=>r.m))].sort();
@@ -711,7 +711,7 @@ function update(){
   {const anyP=state.plat.has('yt')||state.plat.has('web')||socSel().length>0;$('#s-exec').hidden=!anyP;$('#s-port').hidden=!anyP}
   $('#exec-sub').textContent=I('Latest selected month vs previous month (MoM), and vs the average of the selected months','Bulan terpilih terbaru vs bulan sebelumnya (MoM), dan vs rata-rata bulan terpilih');
   $('#soc-sub').textContent=I('Source sheet: Socmed · showing ','Sheet sumber: Socmed · menampilkan ')+socSel().map(p=>PLAT[p]).join(', ');
-  if(PAGE==='home')renderKPIs();else{renderCharts();renderTables();renderNotes()}
+  if(VIEW==='home')renderKPIs();else if(typeof Chart==='undefined'){$('#main-depth').innerHTML='<div class="msg">'+I('The chart library could not be loaded. Check the internet connection and reload the page.','Pustaka grafik tidak dapat dimuat. Periksa koneksi internet lalu muat ulang halaman.')+'</div>'}else{renderCharts();renderTables();renderNotes()}
   saveState();
 }
 function g0(k){const t=ym(k);return MN[t.mo-1]+'-'+String(t.y).slice(2)}
@@ -743,14 +743,20 @@ function switchLang(l){
   defs.forEach(d=>{d.card=null});['exec','yt','web','soc'].forEach(x=>{$('#g-'+x).innerHTML=''});
   setMeta();update();
 }
+function setView(v,fromHash){
+  VIEW=v==='depth'?'depth':'home';
+  $('#view-home').hidden=VIEW!=='home';$('#view-depth').hidden=VIEW!=='depth';$('#band-home').hidden=VIEW!=='home';$('#band-depth').hidden=VIEW!=='depth';
+  $('#nav-home').classList.toggle('on',VIEW==='home');$('#nav-depth').classList.toggle('on',VIEW==='depth');
+  $('#foot-hint').setAttribute('data-i',VIEW==='home'?'Click a KPI card to zoom in; open In-Depth Analysis for charts and tables.':'Hover any chart for data points.');applyStatic();
+  closeZoom();update();if(!fromHash)window.scrollTo(0,0);
+}
 function boot(){
-  if(typeof Chart==='undefined'){if(PAGE!=='home'){$('#main').innerHTML='<div class="msg">The chart library could not be loaded. Check the internet connection and reload the page.</div>';return}}
-  else{Chart.defaults.font.family=getComputedStyle(document.body).fontFamily;Chart.defaults.color=css('--muted')}
+  if(typeof Chart!=='undefined'){Chart.defaults.font.family=getComputedStyle(document.body).fontFamily;Chart.defaults.color=css('--muted')}
   let _l='en';try{_l=localStorage.getItem(LKEY)==='id'?'id':'en'}catch(e){}
   setLang(_l,false);setMeta();
   $('#lang-en').onclick=()=>switchLang('en');$('#lang-id').onclick=()=>switchLang('id');
-  loadState();update();
-  let tm;const re=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(typeof Chart!=='undefined')Chart.defaults.color=css('--muted');if(PAGE==='home')renderKPIs();else renderCharts()},60)};
+  loadState();window.addEventListener('hashchange',()=>{const v=location.hash==='#in-depth'?'depth':'home';if(v!==VIEW)setView(v,true)});setView(VIEW,true);
+  let tm;const re=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(typeof Chart!=='undefined')Chart.defaults.color=css('--muted');if(VIEW==='home')renderKPIs();else if(typeof Chart!=='undefined')renderCharts()},60)};
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',re);
   new MutationObserver(re).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 }
