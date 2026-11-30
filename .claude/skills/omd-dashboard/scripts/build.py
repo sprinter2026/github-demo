@@ -6,8 +6,7 @@ usage: build.py DATA.json OUT.html --page home|depth --version N --home-href URL
 
   --fragment     no <html> wrapper (use only for the MAIN page of a published Artifact, which adds its own skeleton)
   --standalone   inline Chart.js (dist/chart.umd.js) and drop the web-font link so the file works offline
-Default output is a complete HTML document (doctype, charset, viewport, [hidden] reset). The Home page never loads
-Chart.js (its KPI sparklines are plain SVG).
+Default output is a complete HTML document (doctype, charset, viewport, [hidden] reset). Both pages load Chart.js (Home uses it for the zoom view of each KPI card).
 """
 import sys, os, re, json, argparse
 ap = argparse.ArgumentParser()
@@ -26,8 +25,7 @@ assert '/*DATA*/' in js and "'__PAGE__'" in js
 js = js.replace('/*DATA*/', data).replace("'__PAGE__'", "'%s'" % a.page)
 cdn = re.search(r'<script src="https://cdnjs\.cloudflare\.com/ajax/libs/Chart\.js/[^"]+"></script>', head)
 assert cdn, 'Chart.js CDN tag missing in head.html'
-if a.page == 'home': head = head.replace(cdn.group(0), '')
-elif a.standalone:
+if a.standalone:
     chart = open(a.standalone, encoding='utf-8').read()
     if '</script' in chart.lower(): sys.exit('Chart.js file contains a closing script tag; cannot inline safely')
     head = head.replace(cdn.group(0), '<script>\n' + chart + '\n</script>')
