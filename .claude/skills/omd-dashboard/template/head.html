@@ -59,12 +59,14 @@ header p{margin:2px 0 0;color:var(--muted);font-size:13px}
 .ins b{display:block;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--cc,var(--c1));margin-bottom:2px}
 .ins .y{display:block;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}.ins .y b{display:inline;font-size:inherit;letter-spacing:0;text-transform:none;color:var(--ink)}
 .hilo{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:11.5px;margin-top:4px}
-.hilo .h{color:color-mix(in srgb,var(--c3) 62%,var(--ink))}.hilo .l{color:color-mix(in srgb,var(--c2) 70%,var(--ink))}.hilo b{font-weight:600;font-variant-numeric:tabular-nums}.hilo i,.hl2 i{font-style:normal;color:var(--muted)}
+.hilo .hi{color:color-mix(in srgb,var(--c3) 62%,var(--ink))}.hilo .lo{color:color-mix(in srgb,var(--c2) 70%,var(--ink))}.hilo b{font-weight:600;font-variant-numeric:tabular-nums}.hilo i,.hl2 i{font-style:normal;color:var(--muted)}
 .hl2{display:grid;gap:3px;font-size:11.5px;border:1px solid var(--line);border-radius:6px;padding:6px 9px;background:color-mix(in srgb,var(--cc,var(--c1)) 5%,var(--panel))}
 .hl2 .r,.hl2 .hh{display:grid;grid-template-columns:minmax(70px,1.05fr) 1fr 1fr;gap:4px 8px;align-items:baseline}
 .hl2 .hh{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .hl2 .r b{font-weight:600;font-variant-numeric:tabular-nums}.hl2 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
 @media (max-width:520px){.hl2 .r,.hl2 .hh{grid-template-columns:minmax(60px,.9fr) 1fr 1fr;font-size:11px}}
+.kpi .l{font-weight:700;color:var(--ink);font-size:12.5px}
+.card .t>span{font-weight:700;font-size:13.5px}
 .yn{font-size:11px;color:var(--muted);font-family:var(--f-mono)}
 .ins .w{display:block;margin-top:4px;color:var(--warn)}
 .tw{overflow-x:auto} table{border-collapse:collapse;width:100%;min-width:720px;font-size:12.5px;font-variant-numeric:tabular-nums}

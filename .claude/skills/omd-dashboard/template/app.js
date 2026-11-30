@@ -407,7 +407,7 @@ function renderKPIs(){
     let mom='<span class="flat">no prior month</span>';
     if(s.prev!=null){const x=k.o.pp?s.last-s.prev:s.mom,cls=x>0?'up':x<0?'down':'flat';mom=`<span class="${cls}">${arrow(x)} ${k.o.pp?pp(x):pc(x)} MoM</span>`}
     let yo='';if(state.yoy){const x=k.o.pp?s.yoyD:s.yoy;yo=x==null?`<div class="d"><span class="flat">YoY n/a (no ${pyl(s.lr)})</span></div>`:`<div class="d"><span class="${x>0?'up':x<0?'down':'flat'}">${arrow(x)} ${k.o.pp?pp(x):pc(x)} YoY</span> <span class="flat">vs ${pyl(s.lr)}</span></div>`}
-    d.innerHTML=`<div class="l">${k.label}</div><div class="v">${F(k.fk,s.last)}</div><div class="d">${mom}</div>${yo}<div class="s">${s.lr.l}${s.n>1?' · avg '+F(k.fk,s.avg)+' ('+(k.o.pp?pp(s.last-s.avg):pc(s.vsAvg))+')':''}</div>${s.n>=2?`<div class="hilo"><span class="h">▲ Highest <b>${F(k.fk,s.max.v)}</b> <i>${s.max.r.l}</i></span><span class="l">▼ Lowest <b>${F(k.fk,s.min.v)}</b> <i>${s.min.r.l}</i></span></div>`:''}${spark(s.vals,c)}`;box.appendChild(d)});
+    d.innerHTML=`<div class="l">${k.label}</div><div class="v">${F(k.fk,s.last)}</div><div class="d">${mom}</div>${yo}<div class="s">${s.lr.l}${s.n>1?' · avg '+F(k.fk,s.avg)+' ('+(k.o.pp?pp(s.last-s.avg):pc(s.vsAvg))+')':''}</div>${s.n>=2?`<div class="hilo"><span class="hi">▲ Highest <b>${F(k.fk,s.max.v)}</b> <i>${s.max.r.l}</i></span><span class="lo">▼ Lowest <b>${F(k.fk,s.min.v)}</b> <i>${s.min.r.l}</i></span></div>`:''}${spark(s.vals,c)}`;box.appendChild(d)});
   // headlines
   const hl=$('#hl');const mv=list.filter(k=>k.s.prev!=null&&k.s.mom!=null&&!k.o.pp).sort((a,b)=>Math.abs(b.s.mom)-Math.abs(a.s.mom)).slice(0,3);
   const lines=[];
