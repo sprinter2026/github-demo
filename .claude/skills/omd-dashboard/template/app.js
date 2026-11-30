@@ -521,12 +521,13 @@ function update(){
   $('#status').textContent=empty?'':(keys.length?`${keys.length} month${keys.length>1?'s':''} · ${g0(keys[0])} – ${g0(keys[keys.length-1])}`:'no data in selection');
   if(empty)return;
   $('#s-yt').hidden=!state.plat.has('yt');$('#s-web').hidden=!state.plat.has('web');$('#s-soc').hidden=!socSel().length;
-  $('#s-exec').hidden=!(state.plat.has('yt')||state.plat.has('web')||socSel().length);
+  {const anyP=state.plat.has('yt')||state.plat.has('web')||socSel().length>0;$('#s-exec').hidden=!anyP;$('#s-port').hidden=!anyP}
   $('#exec-sub').textContent='Latest selected month vs previous month (MoM), and vs the average of the selected months';
   $('#soc-sub').textContent='Source sheet: Socmed · showing '+socSel().map(p=>PLAT[p]).join(', ');
   renderKPIs();renderCharts();renderTables();
 }
 function g0(k){const t=ym(k);return MN[t.mo-1]+'-'+String(t.y).slice(2)}
+$('#jump').onclick=()=>{const d=$('#deep');if(d&&d.scrollIntoView)d.scrollIntoView({behavior:'smooth',block:'start'})};
 $('#reset').onclick=()=>{state.plat=new Set(Object.keys(PLAT));state.years=new Set([LATEST_Y]);state.months=new Set([1,2,3,4,5,6,7,8,9,10,11,12]);state.tax='before';state.yoy=true;update()};
 function boot(){
   if(typeof Chart==='undefined'){$('#main').innerHTML='<div class="msg">The chart library could not be loaded. Check the internet connection and reload the page.</div>';return}

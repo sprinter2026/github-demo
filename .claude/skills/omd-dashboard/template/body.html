@@ -1,9 +1,11 @@
 <div class="wrap">
 <header>
-  <div><h1>OMD Monthly Performance Dashboard <span class="by">Created by AI-Cloud</span></h1>
+  <div><h1>OMD Monthly Performance Dashboard <span class="by">Created by AI-Cloud</span> <span class="ver">__DASH_VERSION__</span></h1>
   <p id="cover">tvOnenews.com · YouTube · Instagram · Facebook · TikTok · X (Twitter)</p><p class="tag" id="asof" style="display:inline-block;margin-top:6px"></p></div>
   <span class="tag">Revenue in IDR · jt = million · M = billion (miliar) · rb = thousand</span>
 </header>
+
+<div class="band band-exec"><h2>EXECUTIVE DASHBOARD</h2><button class="chip sec" id="jump" type="button">Go to in-depth analysis ↓</button></div>
 
 <div class="filters" role="group" aria-label="Filters">
   <div class="frow" id="f-plat"><b>Platform</b></div>
@@ -17,8 +19,14 @@
 <div id="main">
 <section class="hl" aria-label="Headlines" id="hl"></section>
 <section aria-label="Executive summary" class="sec" id="s-exec" style="--sc:var(--c4)">
-  <div class="sec-h"><h2>1 · Executive summary</h2><span id="exec-sub"></span></div>
+  <div class="sec-h"><h2>Executive summary</h2><span id="exec-sub"></span></div>
   <div class="kpis" id="kpis"></div>
+</section>
+
+<div class="band band-deep" id="deep"><h2>IN-DEPTH ANALYSIS</h2><span>Portfolio charts, platform detail, MoM and YoY tables, and data notes</span></div>
+
+<section aria-label="Portfolio charts" class="sec" id="s-port" style="--sc:var(--c4)">
+  <div class="sec-h"><h2>1 · Portfolio charts</h2><span>Revenue, productivity, social reach and target tracking across platforms</span></div>
   <div class="grid" id="g-exec"></div>
 </section>
 <section aria-label="YouTube" class="sec" id="s-yt" style="--sc:var(--c8)">
