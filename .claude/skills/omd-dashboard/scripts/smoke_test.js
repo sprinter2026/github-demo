@@ -19,11 +19,13 @@ const { chromium } = require('playwright'); const fs = require('fs');
     await p.goto('http://local/'); await p.waitForTimeout(1500);
     const r = await p.evaluate(() => ({ charts: [...document.querySelectorAll('.card:not([hidden]) canvas')].filter(c => c.offsetParent && !c.closest('.noData')).length,
       noData: document.querySelectorAll('.card.noData:not([hidden])').length, kpis: document.querySelectorAll('.kpi').length, tables: document.querySelectorAll('#tables details').length,
-      overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, asof: (document.querySelector('#asof') || {}).textContent, status: document.querySelector('#status').textContent }));
+      overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, hiddenShown: [...document.querySelectorAll('[hidden]')].filter(e => getComputedStyle(e).display !== 'none').length, navLinks: document.querySelectorAll('.nav a').length, quirks: document.compatMode === 'BackCompat', asof: (document.querySelector('#asof') || {}).textContent, status: document.querySelector('#status').textContent }));
     out.widths[w] = r;
     if (shot && w === 1280) await p.screenshot({ path: shot, fullPage: true });
   }
   await b.close();
-  out.errors = errs; out.ok = errs.length === 0 && out.widths[1280].charts >= 15 && !out.widths[420].overflowX;
+  out.errors = errs; const w1 = out.widths[1280], isHome = w1.kpis > 0 && w1.charts === 0;
+  out.page = isHome ? 'home' : 'depth';
+  out.ok = errs.length === 0 && !out.widths[420].overflowX && w1.hiddenShown === 0 && (isHome ? w1.kpis >= 4 : w1.charts >= 15) && w1.navLinks === 2;
   console.log(JSON.stringify(out, null, 1)); process.exit(out.ok ? 0 : 1);
 })();

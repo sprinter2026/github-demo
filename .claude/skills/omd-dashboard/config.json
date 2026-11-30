@@ -3,8 +3,12 @@
   "driveFileUrl": "https://docs.google.com/spreadsheets/d/1VJbSA0t6-e9LKYEBVNyPpjn8kqshjaAs/edit",
   "expectedFileTitle": "Performance OMD access by AI-Cloud.xlsx",
   "artifactUrl": "https://claude.ai/artifact/9VVB5Pt1ehGG4rthWSmLGj",
-  "dashboardFileName": "omd-performance-dashboard_v{N}.html",
   "chartJs": "4.4.1",
-  "dashboardVersion": 1,
-  "standaloneFileName": "OMD_Performance_Dashboard_standalone_v{N}.html"
+  "dashboardVersion": 2,
+  "files": {
+    "artifactHome": "omd-performance-dashboard_v{N}.html",
+    "artifactInDepth": "in-depth.html",
+    "standaloneHome": "OMD_Performance_Dashboard_Home_standalone_v{N}.html",
+    "standaloneInDepth": "OMD_Performance_Dashboard_InDepth_standalone_v{N}.html"
+  }
 }

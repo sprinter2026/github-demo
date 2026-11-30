@@ -20,13 +20,16 @@ Work in the session scratchpad (`$WORK`), not in the repo. `SKILL` = this skill'
 5. **Extract.** `python3 -I $SKILL/scripts/extract.py $WORK/source.xlsx $WORK/data.json --source-name "<title>" --source-modified <modifiedTime>`
    - Exit code 2 / `"ok": false` means the workbook layout changed (a sheet or column label is missing). **Stop. Do not publish.** Tell the user exactly which label is missing. The extractor finds columns by their header labels, so added months, added rows and moved blocks are fine; renamed or deleted headers are not.
    - Read `warnings` in the summary. Missing optional sheets (FTA/Non-FTA, SUMMARY targets) are allowed: the matching charts hide themselves.
-6. **Build.** `python3 -I $SKILL/scripts/build.py $WORK/data.json $WORK/<dashboardFileName> <dashboardVersion>` where `<dashboardFileName>` is `dashboardFileName` from `config.json` with `{N}` replaced by `dashboardVersion` (for example `omd-performance-dashboard_v1.html`). The version is shown as a badge in the page header.
-7. **Test.** Get Chart.js locally (the CDN may be blocked in the sandbox): `cd $WORK && npm pack chart.js@<chartJs> && tar xzf chart.js-*.tgz` gives `package/dist/chart.umd.js`. Then `node $SKILL/scripts/smoke_test.js $WORK/<dashboardFileName> $WORK/package/dist/chart.umd.js $WORK/shot.png`. It must print `"ok": true` (no script errors, at least 15 charts, no horizontal scroll on phone width). If it fails, fix or stop; never publish a failing build. Look at `shot.png` once.
-8. **Guard against regressions.** Compare `latestMonth` in the extract summary with the last published month (memory note, or the "Data as of" line in the page). If the new latest month is **earlier** than the published one, or a platform lost many rows, stop and ask the user.
-9. **Publish to the same link.** `Artifact` with `action: "read"` on `artifactUrl` (required before updating), then publish with `url: <artifactUrl>` (always pass it, so the link stays the same even though the file name carries the version), `file_path: $WORK/<dashboardFileName>` and a one-sentence `description`. Keep the title `OMD Performance Dashboard · Created by AI-Cloud` (already in the template). Do not pass `icon` on updates.
-10. **Standalone HTML for sharing.** Make a single offline file and test it with all internet blocked:
-    `python3 -I $SKILL/scripts/make_standalone.py $WORK/<dashboardFileName> $WORK/package/dist/chart.umd.js $WORK/<standaloneFileName>`
-    then `OFFLINE=1 node $SKILL/scripts/smoke_test.js $WORK/<standaloneFileName> "" $WORK/shot2.png` (it must print `"ok": true`; pass an empty chart path so the inlined library is used). Deliver it to the user with `SendUserFile` (`display: "attach"`). If the standalone step fails, still finish the publish and say the file could not be made.
+6. **Build the two pages** (Home and In-Depth Analysis), for the live link and for sharing. `N` = `dashboardVersion`; file names come from `config.json` `files` with `{N}` replaced. Use `python3 -I $SKILL/scripts/build.py`:
+   - Live Home (main page of the artifact): `build.py $WORK/data.json $WORK/art/<artifactHome> --page home --version N --home-href index.html --depth-href in-depth.html --fragment`
+   - Live In-Depth: `build.py $WORK/data.json $WORK/art/in-depth.html --page depth --version N --home-href index.html --depth-href in-depth.html`
+   - Offline Home: `build.py $WORK/data.json $WORK/share/<standaloneHome> --page home --version N --home-href <standaloneHome> --depth-href <standaloneInDepth> --standalone $WORK/package/dist/chart.umd.js`
+   - Offline In-Depth: same with `--page depth` and `$WORK/share/<standaloneInDepth>`.
+   Chart.js for `--standalone` and for testing: `cd $WORK && npm pack chart.js@<chartJs> && tar xzf chart.js-*.tgz` gives `package/dist/chart.umd.js`.
+7. **Test every page.** `node $SKILL/scripts/smoke_test.js <page.html> $WORK/package/dist/chart.umd.js $WORK/shot.png` for the two live pages (the CDN may be blocked in the sandbox, so the local Chart.js is swapped in), and `OFFLINE=1 node $SKILL/scripts/smoke_test.js <page.html> ""` for the two offline files. Each must print `"ok": true` (no script errors, not in quirks mode, no hidden element showing, 2 nav links, KPI cards on Home, 15+ charts on In-Depth, no horizontal scroll on a phone). Never publish a failing build. Look at one screenshot.
+8. **Guard against regressions.** Compare `latestMonth` in the extract summary with the last published month (memory note, or the "Data as of" line). If the new latest month is **earlier**, or a platform lost many rows, stop and ask the user.
+9. **Publish to the same link.** `Artifact` with `action: "read"` on `artifactUrl` (required before updating), then publish with `url: <artifactUrl>` (always pass it), `file_path: $WORK/art/<artifactHome>` and `files: {"in-depth.html": "$WORK/art/in-depth.html"}`. The Home page is the artifact's main page; the In-Depth page is a second page served next to it, and the two link to each other with relative links (`index.html`, `in-depth.html`). Do not pass `icon`. Link navigation inside the claude.ai viewer cannot be tested from the sandbox, so tell the user to click both links once after the first publish of a new version.
+10. **Deliver the two offline files** with `SendUserFile` (`display: "attach"`, both files in one call). They must be saved in the same folder to link to each other.
 11. **Save state.** Create or update the memory note `omd-dashboard-state` with: source `modifiedTime`, latest data month per platform, build time, artifact URL.
 12. **Report** in plain business English (formal, neutral):
     - Source file, last modified time, latest data month, and which months are new since the last run.
@@ -37,7 +40,7 @@ Work in the session scratchpad (`$WORK`), not in the repo. `SKILL` = this skill'
 
 ## Versioning
 
-Every file name carries the dashboard version, for example `OMD_Performance_Dashboard_standalone_v1.html`. The version is `dashboardVersion` in `config.json`. **Increase it by 1 whenever the dashboard design or content is revised at the user's request** (template change), then use the new number in both file names and the build command. **Do not increase it for a plain data refresh**; the "Data as of" line in the page already shows the data date. Keep the live link (`artifactUrl`) unchanged across versions.
+Every file name carries the dashboard version, for example `OMD_Performance_Dashboard_Home_standalone_v2.html`. The version is `dashboardVersion` in `config.json`. **Increase it by 1 whenever the dashboard design or content is revised at the user's request** (template change), then use the new number in all four file names and the build commands. **Do not increase it for a plain data refresh**; the "Data as of" line in the page already shows the data date. Keep the live link (`artifactUrl`) unchanged across versions.
 
 ## What the workbook must contain
 
@@ -46,9 +49,9 @@ Three required sheets, matched by name: `Youtube(LMK)`, `Website`, `Socmed`. Col
 ## What the dashboard does (for reference when changing it)
 
 - Filters: platform, year, month (multi-select), YouTube revenue before/after tax, YoY on/off. Default year is the latest year in the data.
-- Layout: an **EXECUTIVE DASHBOARD** band above the filters (Headlines and the KPI cards with highest/lowest month), then an **IN-DEPTH ANALYSIS** band (portfolio charts, YouTube, Website, Social, MoM/YoY tables, data notes).
+- Two pages with a Home / In-Depth Analysis menu. **Home** (EXECUTIVE DASHBOARD): Headlines and the KPI cards with highest/lowest month. **In-Depth Analysis**: portfolio charts, YouTube, Website, Social, MoM/YoY tables and data notes. Both pages share the filters (saved in the browser's local storage; if a browser blocks it, each page keeps its own filters).
 - Per platform: KPI cards, charts with hover tooltips, a live "Key insight" and a YoY line under every chart, MoM and YoY tables, and a data-notes panel. Data checks are flagged automatically (rate metrics far outside the prior 8 months; traffic down more than 60% MoM; last 6 months only).
-- Source of the page: `template/head.html`, `template/body.html`, `template/app.js` (Chart.js from cdnjs, pinned). To change the dashboard, edit the template and run steps 6 to 9; to change data handling, edit `scripts/extract.py`.
+- Source of the pages: `template/head.html`, `template/body_home.html`, `template/body_depth.html`, `template/app.js` (one script, behaviour chosen by the page) (Chart.js from cdnjs, pinned). To change the dashboard, edit the template and run steps 6 to 9; to change data handling, edit `scripts/extract.py`.
 
 ## Scheduling (automatic refresh)
 

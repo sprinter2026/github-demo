@@ -1,13 +1,14 @@
 (function(){
 'use strict';
 const D=/*DATA*/;
+const PAGE='__PAGE__';
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const PLAT={web:'Website',yt:'YouTube',ig:'Instagram',fb:'Facebook',tt:'TikTok',x:'X (Twitter)'};
 const SOC=['ig','fb','tt','x'];
 const PC={yt:'--c8',web:'--c1',ig:'--c5',fb:'--c3',tt:'--c2',x:'--c4'};
 const LATEST_Y=String(Math.max(...D.yt.map(r=>+r.m.slice(0,4))));
 const state={plat:new Set(Object.keys(PLAT)),years:new Set([LATEST_Y]),months:new Set([1,2,3,4,5,6,7,8,9,10,11,12]),tax:'before',yoy:true};
-const $=s=>document.querySelector(s);
+const $=s=>document.querySelector(s)||document.createElement('div');
 const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const EXTRA=['#84cc16','#0ea5e9','#a855f7','#64748b'];
@@ -524,20 +525,29 @@ function update(){
   {const anyP=state.plat.has('yt')||state.plat.has('web')||socSel().length>0;$('#s-exec').hidden=!anyP;$('#s-port').hidden=!anyP}
   $('#exec-sub').textContent='Latest selected month vs previous month (MoM), and vs the average of the selected months';
   $('#soc-sub').textContent='Source sheet: Socmed · showing '+socSel().map(p=>PLAT[p]).join(', ');
-  renderKPIs();renderCharts();renderTables();
+  if(PAGE==='home')renderKPIs();else{renderCharts();renderTables()}
+  saveState();
 }
 function g0(k){const t=ym(k);return MN[t.mo-1]+'-'+String(t.y).slice(2)}
-$('#jump').onclick=()=>{const d=$('#deep');if(d&&d.scrollIntoView)d.scrollIntoView({behavior:'smooth',block:'start'})};
-$('#reset').onclick=()=>{state.plat=new Set(Object.keys(PLAT));state.years=new Set([LATEST_Y]);state.months=new Set([1,2,3,4,5,6,7,8,9,10,11,12]);state.tax='before';state.yoy=true;update()};
+$('#reset').onclick=()=>{try{localStorage.removeItem(SKEY)}catch(e){}
+  state.plat=new Set(Object.keys(PLAT));state.years=new Set([LATEST_Y]);state.months=new Set([1,2,3,4,5,6,7,8,9,10,11,12]);state.tax='before';state.yoy=true;update()};
+const SKEY='omd_filters_v2';
+function saveState(){try{localStorage.setItem(SKEY,JSON.stringify({plat:[...state.plat],years:[...state.years],months:[...state.months],tax:state.tax,yoy:state.yoy}))}catch(e){}}
+function loadState(){try{const o=JSON.parse(localStorage.getItem(SKEY)||'null');if(!o)return;
+  const okp=o.plat.filter(p=>PLAT[p]),oky=o.years.filter(y=>D.yt.some(r=>String(r.y)===String(y))||D.web.some(r=>String(r.y)===String(y)));
+  state.plat=new Set(okp);state.years=new Set(oky.map(String));state.months=new Set(o.months.filter(m=>m>=1&&m<=12));
+  if(o.tax==='before'||o.tax==='after')state.tax=o.tax;if(typeof o.yoy==='boolean')state.yoy=o.yoy}catch(e){}}
 function boot(){
-  if(typeof Chart==='undefined'){$('#main').innerHTML='<div class="msg">The chart library could not be loaded. Check the internet connection and reload the page.</div>';return}
-  Chart.defaults.font.family=getComputedStyle(document.body).fontFamily;Chart.defaults.color=css('--muted');
+  if(PAGE!=='home'){
+    if(typeof Chart==='undefined'){$('#main').innerHTML='<div class="msg">The chart library could not be loaded. Check the internet connection and reload the page.</div>';return}
+    Chart.defaults.font.family=getComputedStyle(document.body).fontFamily;Chart.defaults.color=css('--muted')}
   const M=D._meta||{},lastK=[...D.yt,...D.web].map(r=>r.m).sort().pop(),fmt=t=>t?t.replace('T',' ').replace('Z',' UTC'):'n/a';
   $('#asof').textContent=`Data as of ${g0(lastK)} · source: ${M.source||'workbook'} · source updated ${fmt(M.sourceModified)} · dashboard built ${fmt(M.extractedAt)}`;
   $('#foot-src').textContent=`Created by AI-Cloud · Source: ${M.source||'workbook'} (data through ${g0(lastK)})`;
   $('#yt-src').textContent='Source sheets: '+((M.sheets||[]).filter(n=>/youtube/i.test(n)).join(', ')||'Youtube(LMK)');
-  renderNotes();update();
-  let tm;const re=()=>{clearTimeout(tm);tm=setTimeout(()=>{Chart.defaults.color=css('--muted');renderCharts();renderKPIs()},60)};
+  if(PAGE!=='home')renderNotes();
+  loadState();update();
+  let tm;const re=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(PAGE==='home')renderKPIs();else{Chart.defaults.color=css('--muted');renderCharts()}},60)};
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',re);
   new MutationObserver(re).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 }
