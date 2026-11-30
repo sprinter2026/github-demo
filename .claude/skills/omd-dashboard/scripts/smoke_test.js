@@ -1,4 +1,5 @@
-// usage: node smoke_test.js DASHBOARD.html [CHART_UMD.js] [SCREENSHOT.png]
+// usage: [OFFLINE=1] node smoke_test.js DASHBOARD.html [CHART_UMD.js] [SCREENSHOT.png]
+// OFFLINE=1 blocks every external request (use it to prove a standalone file works with no internet).
 // Renders the dashboard in headless Chromium (Playwright is preinstalled), swapping the CDN Chart.js for a local copy
 // when one is given, and fails on script errors or missing charts. Prints a JSON result.
 const { chromium } = require('playwright'); const fs = require('fs');
@@ -14,7 +15,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
     await p.route('**/*', r => { const u = r.request().url();
       if (chart && u.includes('chart.umd.min.js')) return r.fulfill({ body: chart, contentType: 'application/javascript' });
       if (u === 'http://local/') return r.fulfill({ body: page_html, contentType: 'text/html; charset=utf-8' });
-      return chart ? r.abort() : r.continue() });
+      return (chart || process.env.OFFLINE) ? r.abort() : r.continue() });
     await p.goto('http://local/'); await p.waitForTimeout(1500);
     const r = await p.evaluate(() => ({ charts: [...document.querySelectorAll('.card:not([hidden]) canvas')].filter(c => c.offsetParent && !c.closest('.noData')).length,
       noData: document.querySelectorAll('.card.noData:not([hidden])').length, kpis: document.querySelectorAll('.kpi').length, tables: document.querySelectorAll('#tables details').length,

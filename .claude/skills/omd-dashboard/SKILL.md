@@ -24,12 +24,16 @@ Work in the session scratchpad (`$WORK`), not in the repo. `SKILL` = this skill'
 7. **Test.** Get Chart.js locally (the CDN may be blocked in the sandbox): `cd $WORK && npm pack chart.js@<chartJs> && tar xzf chart.js-*.tgz` gives `package/dist/chart.umd.js`. Then `node $SKILL/scripts/smoke_test.js $WORK/<dashboardFileName> $WORK/package/dist/chart.umd.js $WORK/shot.png`. It must print `"ok": true` (no script errors, at least 15 charts, no horizontal scroll on phone width). If it fails, fix or stop; never publish a failing build. Look at `shot.png` once.
 8. **Guard against regressions.** Compare `latestMonth` in the extract summary with the last published month (memory note, or the "Data as of" line in the page). If the new latest month is **earlier** than the published one, or a platform lost many rows, stop and ask the user.
 9. **Publish to the same link.** `Artifact` with `action: "read"` on `artifactUrl` (required before updating), then publish with `url: <artifactUrl>`, `file_path: $WORK/<dashboardFileName>` and a one-sentence `description`. Keep the title `OMD Performance Dashboard · Created by AI-Cloud` (already in the template). Do not pass `icon` on updates.
-10. **Save state.** Create or update the memory note `omd-dashboard-state` with: source `modifiedTime`, latest data month per platform, build time, artifact URL.
-11. **Report** in plain business English (formal, neutral):
+10. **Standalone HTML for sharing.** Make a single offline file and test it with all internet blocked:
+    `python3 -I $SKILL/scripts/make_standalone.py $WORK/<dashboardFileName> $WORK/package/dist/chart.umd.js $WORK/OMD_Performance_Dashboard_standalone.html`
+    then `OFFLINE=1 node $SKILL/scripts/smoke_test.js $WORK/OMD_Performance_Dashboard_standalone.html "" $WORK/shot2.png` (it must print `"ok": true`; pass an empty chart path so the inlined library is used). Deliver it to the user with `SendUserFile` (`display: "attach"`). If the standalone step fails, still finish the publish and say the file could not be made.
+11. **Save state.** Create or update the memory note `omd-dashboard-state` with: source `modifiedTime`, latest data month per platform, build time, artifact URL.
+12. **Report** in plain business English (formal, neutral):
     - Source file, last modified time, latest data month, and which months are new since the last run.
     - 3 to 5 headline movements (MoM and YoY) taken from `latestMoM` and the page's Headlines box.
     - Every item in `warnings` and any "Data check" flags the page raised (for example a sudden traffic drop). State these as items to verify with the data owner, with a confidence label; do not explain causes the workbook does not give.
     - The artifact link. Remind the user the link is private until shared.
+    - For the standalone file, state: it is a snapshot (does not update; send a new copy after each refresh), it contains all the data and revenue figures so share it only with people cleared to see them, and it uses system fonts.
 
 ## What the workbook must contain
 
