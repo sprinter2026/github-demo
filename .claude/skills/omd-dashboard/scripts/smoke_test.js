@@ -26,12 +26,19 @@ const { chromium } = require('playwright'); const fs = require('fs');
       await p.keyboard.press('Escape'); await p.waitForTimeout(150);
       r.zoomCloses = await p.evaluate(() => document.querySelector('.zoom').hidden);
     }
+    if (w === 1280) {
+      await p.locator('#lang-id').click(); await p.waitForTimeout(500);
+      const id = await p.evaluate(() => ({ nav: document.querySelector('.nav a').textContent, txt: document.body.innerText, bad: /NaN|undefined|Infinity/.test(document.body.innerText) }));
+      await p.locator('#lang-en').click(); await p.waitForTimeout(500);
+      const en = await p.evaluate(() => document.querySelector('.nav a').textContent);
+      r.lang = id.nav === 'Beranda' && en === 'Home' && !id.bad && /Pendapatan|Impresi/.test(id.txt) && !/Highest|Lowest/.test(id.txt.split('\n').filter(l => /Tertinggi/.test(l)).join(' '));
+    }
     out.widths[w] = r;
     if (shot && w === 1280) await p.screenshot({ path: shot, fullPage: true });
   }
   await b.close();
   out.errors = errs; const w1 = out.widths[1280], isHome = w1.kpis > 0 && w1.charts === 0;
   out.page = isHome ? 'home' : 'depth';
-  out.ok = errs.length === 0 && !out.widths[420].overflowX && w1.hiddenShown === 0 && (isHome ? (w1.kpis >= 4 && w1.zoom === true && w1.zoomCloses === true) : w1.charts >= 15) && w1.navLinks === 2 && w1.copyright === true && (!isHome || w1.ytdCards === w1.kpis);
+  out.ok = errs.length === 0 && !out.widths[420].overflowX && w1.hiddenShown === 0 && (isHome ? (w1.kpis >= 4 && w1.zoom === true && w1.zoomCloses === true) : w1.charts >= 15) && w1.navLinks === 2 && w1.copyright === true && w1.lang === true && (!isHome || w1.ytdCards === w1.kpis);
   console.log(JSON.stringify(out, null, 1)); process.exit(out.ok ? 0 : 1);
 })();

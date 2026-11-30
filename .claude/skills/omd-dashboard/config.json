@@ -4,7 +4,7 @@
   "expectedFileTitle": "Performance OMD access by AI-Cloud.xlsx",
   "artifactUrl": "https://claude.ai/artifact/9VVB5Pt1ehGG4rthWSmLGj",
   "chartJs": "4.4.1",
-  "dashboardVersion": 4,
+  "dashboardVersion": 5,
   "files": {
     "artifactHome": "omd-performance-dashboard_v{N}.html",
     "artifactInDepth": "in-depth.html",
