@@ -384,21 +384,45 @@ def('soc','s-fpp','Instagram format productivity: impressions per post','column 
 /* ---------- KPIs ---------- */
 function kpis(){
   const out=[];
-  const add=(id,label,rows,fn,fk,col,o={},ctx={})=>{const st=S(rows,fn);if(st)out.push({id,label,s:st,fk,col,o,rows,fn,ctx})};
+  const add=(id,label,rows,fn,fk,col,o={},ctx={},ytd=null)=>{const st=S(rows,fn);if(st)out.push({id,label,s:st,fk,col,o,rows,fn,ctx,ytd})};
   const wr=state.plat.has('web')?sel('web'):[],yr=state.plat.has('yt')?sel('yt'):[];
   const ps=socSel(),sx=ps.length?sel('x'):[];
   const ctx={yr,wr,ps,sx};
-  if(state.plat.has('yt')&&state.plat.has('web')){const rows=mkRows([...new Set([...wr,...yr].map(r=>r.m))].sort());add('trev','Total tracked revenue (YouTube + Website)',rows,r=>(g('yt',r.m)?ytRev(g('yt',r.m)):0)+(g('web',r.m)?g('web',r.m).rev:0),'rp','--c4',{},ctx)}
-  if(yr.length){add('yrev','YouTube revenue',yr,ytRev,'rp','--c8',{},ctx);add('yrvid','YouTube revenue / video',yr,ytRvid,'rp','--c2',{},ctx);add('yviews','YouTube views',yr,r=>r.views,'n','--c3',{},ctx);add('yvid','Videos published',yr,r=>r.vid,'n','--c1',{},ctx)}
-  if(wr.length){add('wrev','Website revenue',wr,r=>r.rev,'rp','--c1',{},ctx);add('wrpa','Website revenue / article',wr,r=>r.rpa,'rp','--c5',{},ctx);add('wpv','Website pageviews',wr,r=>r.pv,'n','--c7',{},ctx);add('wart','Articles published',wr,r=>r.art,'n','--c6',{},ctx)}
-  if(ps.length){const rows=sx;
-    const tI=r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.imp)||0),0),tE=r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.eng)||0),0),tP=r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.posts)||0),0);
-    add('simp','Social impressions / views ('+ps.length+' platform'+(ps.length>1?'s':'')+')',rows,tI,'n','--c5',{},ctx);
-    add('ser','Social engagement rate (blended)',rows,r=>div(tE(r),tI(r)),'p2','--c4',{pp:true},ctx);
-    add('sipp','Social impressions per post',rows,r=>div(tI(r),tP(r)),'n','--c3',{},ctx);
-    add('sfol','Social followers (combined)',rows,r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.fol)||0),0),'n','--c7',{},ctx)}
+  if(state.plat.has('yt')&&state.plat.has('web')){const rows=mkRows([...new Set([...wr,...yr].map(r=>r.m))].sort());const f=r=>(g('yt',r.m)?ytRev(g('yt',r.m)):0)+(g('web',r.m)?g('web',r.m).rev:0);
+    add('trev','Total tracked revenue (YouTube + Website)',rows,f,'rp','--c4',{},ctx,{kind:'sum',fn:f,base:()=>mkRows([...new Set([...D.yt,...D.web].map(r=>r.m))].sort())})}
+  if(yr.length){const B=()=>D.yt;
+    add('yrev','YouTube revenue',yr,ytRev,'rp','--c8',{},ctx,{kind:'sum',fn:ytRev,base:B});
+    add('yrvid','YouTube revenue / video',yr,ytRvid,'rp','--c2',{},ctx,{kind:'ratio',num:ytRev,den:r=>r.vid,base:B});
+    add('yviews','YouTube views',yr,r=>r.views,'n','--c3',{},ctx,{kind:'sum',fn:r=>r.views,base:B});
+    add('yvid','Videos published',yr,r=>r.vid,'n','--c1',{},ctx,{kind:'sum',fn:r=>r.vid,base:B})}
+  if(wr.length){const B=()=>D.web;
+    add('wrev','Website revenue',wr,r=>r.rev,'rp','--c1',{},ctx,{kind:'sum',fn:r=>r.rev,base:B});
+    add('wrpa','Website revenue / article',wr,r=>r.rpa,'rp','--c5',{},ctx,{kind:'ratio',num:r=>r.rev,den:r=>r.art,base:B});
+    add('wpv','Website pageviews',wr,r=>r.pv,'n','--c7',{},ctx,{kind:'sum',fn:r=>r.pv,base:B});
+    add('wart','Articles published',wr,r=>r.art,'n','--c6',{},ctx,{kind:'sum',fn:r=>r.art,base:B})}
+  if(ps.length){const rows=sx,B=()=>D.x;
+    const tI=r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.imp)||0),0),tE=r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.eng)||0),0),tP=r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.posts)||0),0),tF=r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.fol)||0),0);
+    add('simp','Social impressions / views ('+ps.length+' platform'+(ps.length>1?'s':'')+')',rows,tI,'n','--c5',{},ctx,{kind:'sum',fn:tI,base:B});
+    add('ser','Social engagement rate (blended)',rows,r=>div(tE(r),tI(r)),'p2','--c4',{pp:true},ctx,{kind:'ratio',num:tE,den:tI,base:B,pp:true});
+    add('sipp','Social impressions per post',rows,r=>div(tI(r),tP(r)),'n','--c3',{},ctx,{kind:'ratio',num:tI,den:tP,base:B});
+    add('sfol','Social followers (combined)',rows,tF,'n','--c7',{},ctx,{kind:'stock',fn:tF,base:B})}
   return out;
 }
+/* Total YTD: January to the latest selected month of that year, independent of the month filter */
+function ytdInfo(k){
+  const sp=k.ytd;if(!sp)return null;const L=k.s.lr,y=L.y,mo=L.mo,base=sp.base();
+  const part=yy=>base.filter(r=>r.y===yy&&r.mo<=mo);
+  const agg=yy=>{const rows=part(yy);
+    if(sp.kind==='sum'){let t=0,n=0;rows.forEach(r=>{const x=sp.fn(r);if(ok(x)){t+=x;n++}});return n?{v:t,n}:null}
+    if(sp.kind==='ratio'){let a=0,b=0,n=0;rows.forEach(r=>{const x=sp.num(r),z=sp.den(r);if(ok(x)&&ok(z)){a+=x;b+=z;n++}});return n&&b?{v:a/b,n}:null}
+    const e=base.find(r=>r.y===yy&&r.mo===mo),st=base.find(r=>r.y===yy-1&&r.mo===12);
+    if(e&&st&&ok(sp.fn(e))&&ok(sp.fn(st)))return {v:sp.fn(e)-sp.fn(st),n:mo};return null};
+  const c=agg(y),p=agg(y-1);if(!c)return null;
+  const label=sp.kind==='sum'?'Total YTD':sp.kind==='ratio'?'YTD average (weighted)':'Net adds YTD';
+  let chg=null;if(p&&ok(p.v)){chg=sp.pp?c.v-p.v:(p.v?(sp.kind==='stock'?(c.v-p.v)/Math.abs(p.v):c.v/p.v-1):null)}
+  return {label,range:'Jan–'+MN[mo-1]+' '+y,val:c.v,py:p?p.v:null,chg,pp:!!sp.pp,kind:sp.kind,n:c.n,pn:p?p.n:0,pyYear:y-1};
+}
+const fYtd=(k,y,x)=>y.kind==='stock'?(x>=0?'+':'−')+F(k.fk,Math.abs(x)):F(k.fk,x);
 function spark(vals,color){if(vals.length<2)return '';
   const iMx=vals.indexOf(Math.max(...vals)),iMn=vals.indexOf(Math.min(...vals));const w=120,h=26,mn=Math.min(...vals),mx=Math.max(...vals),rg=mx-mn||1;const pts=vals.map((x,i)=>[i/(vals.length-1)*(w-4)+2,h-3-(x-mn)/rg*(h-6)]);
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/>${vals.length>=3&&iMx!==iMn?`<circle cx="${pts[iMx][0].toFixed(1)}" cy="${pts[iMx][1].toFixed(1)}" r="3.2" fill="${css('--c3')}" stroke="${css('--panel')}" stroke-width="1"/><circle cx="${pts[iMn][0].toFixed(1)}" cy="${pts[iMn][1].toFixed(1)}" r="3.2" fill="${css('--c2')}" stroke="${css('--panel')}" stroke-width="1"/>`:''}<circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="3" fill="${color}"/></svg>`}
@@ -407,102 +431,135 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ---------- zoom: detailed monthly chart + key insight + recommendation ---------- */
 let zoomChart=null,zoomFrom=null,zoomEl=null;
 const dim=r=>new Date(r.y,r.mo,0).getDate(),cl=x=>Math.ceil(x-1e-9),mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
-function zoomInsight(k){
-  const s=k.s,fk=k.fk,P=!!k.o.pp;let t=T(k.label,s,fk,{pp:P})+PK(s,fk);
-  if(s.n>=2){const ab=s.pts.filter(p=>p.v>s.avg);t+=`${ab.length} of ${s.n} months were above the ${s.n}-month average${ab.length?' ('+ab.slice(0,8).map(p=>p.r.l).join(', ')+(ab.length>8?', …':'')+')':''}. `}
-  if(s.n>=6){const ma=mean(s.vals.slice(-3)),mb=mean(s.vals.slice(-6,-3));t+=`The last 3 months average ${F(fk,ma)} versus ${F(fk,mb)} in the 3 months before (${P?pp(ma-mb):pc(mb?ma/mb-1:null)}). `}
-  if(state.yoy&&s.py!=null)t+=`Against ${pyl(s.lr)}, ${s.lr.l} is ${P?pp(s.yoyD):pc(s.yoy)} (${F(fk,s.last)} vs ${F(fk,s.py)}). `;
-  return t.trim();
+const nextOf=L=>{let y=L.y,mo=L.mo+1;if(mo>12){mo=1;y++}return {y,mo,l:MN[mo-1]+'-'+String(y).slice(2),name:MN[mo-1],days:new Date(y,mo,0).getDate()}};
+/* Target rule: selected-period average +5%; for follower totals (a running stock) latest value + 5% above the average monthly net adds */
+function targetOf(k){
+  if(k.id==='sfol'){const ps=k.ctx.ps,ns=S(k.ctx.sx,r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.net)||0),0));return k.s.last+1.05*Math.max(0,ns?ns.avg:0)}
+  return k.s.avg*1.05;
 }
-const bestOf=(rows,fn)=>{const q=rows&&rows.length?S(rows,fn):null;return q?q.max.v:null};
-const stretchTxt=(req,rows,fn,fk)=>{const b=bestOf(rows,fn);return ok(b)&&req>b?` This is above the best month in the selection (${F(fk,b)}), so treat it as a stretch target.`:''};
-const volCheck=(need,rows,fn)=>{const b=bestOf(rows,fn);return {b,unreal:ok(b)&&need>1.5*b}};
+function zoomInsight(k){
+  const s=k.s,fk=k.fk,P=!!k.o.pp,B=[],tg=targetOf(k),nx=nextOf(s.lr);
+  B.push(T(k.label,s,fk,{pp:P}).trim());
+  if(s.n>=3)B.push(`Peak ${s.max.r.l} (${F(fk,s.max.v)}); low ${s.min.r.l} (${F(fk,s.min.v)}).`);
+  if(s.n>=2){const ab=s.pts.filter(p=>p.v>s.avg);B.push(`${ab.length} of ${s.n} months were above the ${s.n}-month average${ab.length?' ('+ab.slice(0,8).map(p=>p.r.l).join(', ')+(ab.length>8?', …':'')+')':''}.`)}
+  if(s.n>=6){const ma=mean(s.vals.slice(-3)),mb=mean(s.vals.slice(-6,-3));B.push(`The last 3 months average ${F(fk,ma)} versus ${F(fk,mb)} in the 3 months before (${P?pp(ma-mb):pc(mb?ma/mb-1:null)}).`)}
+  if(state.yoy&&s.py!=null)B.push(`Against ${pyl(s.lr)}, ${s.lr.l} is ${P?pp(s.yoyD):pc(s.yoy)} (${F(fk,s.last)} vs ${F(fk,s.py)}).`);
+  const y=ytdInfo(k);if(y)B.push(`${y.label} (${y.range}): ${fYtd(k,y,y.val)}${y.chg!=null?', '+(y.pp?pp(y.chg):pc(y.chg))+' vs the same period of '+y.pyYear:''}.`);
+  B.push({blue:true,t:`Blue line: the ${nx.l} target of ${F(fk,tg)} would put the month above the average${k.id==='sfol'?' (latest followers plus 5% above the average monthly net adds)':''}.`});
+  return B;
+}
+const bestInfo=(rows,fn)=>{const q=rows&&rows.length?S(rows,fn):null;return q?{v:q.max.v,l:q.max.r.l}:null};
+const feas=(txt,val,rows,fn,fk)=>{const b=bestInfo(rows,fn);if(!b)return '';return `${txt} ${F(fk,val)} is ${val<=b.v?'within':'above'} your best month in the selection (${F(fk,b.v)} in ${b.l})${val<=b.v?'':', so treat it as a stretch target'}.`};
+const unreal=(need,rows,fn)=>{const b=bestInfo(rows,fn);return b&&need>1.5*b.v?b:null};
 function recFor(k){
-  const s=k.s,fk=k.fk,L=s.lr,P=!!k.o.pp,avg=s.avg,last=s.last,X=k.ctx||{},B=[];
-  const above=last>=avg,gap=Math.abs(avg-last),day=n=>nf(n/dim(L),0),R=(x,d)=>ok(x)?x:d;
-  if(s.n<2)return ['Select at least two months to compare against an average.'];
-  B.push(`<b>Above-average benchmark:</b> ${F(fk,avg)} per month (average of ${s.n} selected months). ${L.l} was ${F(fk,last)}, ${above?'above':'below'} the benchmark by ${P?nf(gap*100,2)+' pp':F(fk,gap)}.`);
+  const s=k.s,fk=k.fk,L=s.lr,P=!!k.o.pp,last=s.last,avg=s.avg,X=k.ctx||{},B=[],tg=targetOf(k),nx=nextOf(L);
+  if(s.n<2)return ['Select at least two months to set an above-average target.'];
+  const f=ok(tg/last)&&tg/last>0?Math.sqrt(tg/last):1,day=n=>nf(n/nx.days,0),lift=pc(f-1);
+  B.push(`<b>Target for ${nx.l}: ${F(fk,tg)}</b> (${k.id==='sfol'?'the latest value plus 5% above the average monthly net adds':'5% above the '+s.n+'-month average of '+F(fk,avg)}; ${P?pp(tg-last):pc(tg/last-1)} vs ${L.l}'s ${F(fk,last)}). ${last>=tg?L.l+' already exceeds it: hold the level.':'Reaching it puts '+nx.name+' above the average.'}`);
   const yst=X.yr&&X.yr.length?S(X.yr,ytRev):null;
+  const more=(need,cur)=>need>cur?`, +${fN(need-cur)} vs ${L.l}'s ${fN(cur)}`:`, ${L.l} had ${fN(cur)}`;
   switch(k.id){
-    case 'yrev':{const rev=ytRev(L),rvid=rev/L.vid,need=cl(avg/rvid);
-      const vz=volCheck(need,X.yr,r=>r.vid);
-      if(vz.unreal)B.push(`<b>Volume alone cannot close this gap:</b> at the ${L.l} yield of ${fRp(rvid)} per video it would take about ${fN(need)} videos per month, ${nf(need/vz.b,1)}× the busiest month in the selection (${fN(vz.b)}). The realistic lever is revenue per video, below.`);
-      else B.push(`<b>Minimum videos:</b> at the ${L.l} yield of ${fRp(rvid)} per video, publish at least <b>${fN(need)} videos per month</b> (about ${day(need)} per day) to reach the average revenue. ${L.l} had ${fN(L.vid)}${need>L.vid?`, so ${fN(need-L.vid)} more`:', which is already enough'}.${stretchTxt(need,X.yr,r=>r.vid,'n')}`);
-      B.push(`<b>Or raise yield:</b> at the current volume, revenue per video must reach ${fRp(avg/L.vid)} (${pc(avg/L.vid/rvid-1)} vs ${L.l}). Views per video is ${fN(L.views/L.vid)} and revenue per 1,000 views is ${fRp(rev/L.views*1000)}.${stretchTxt(avg/L.vid,X.yr,ytRvid,'rp')}`);break}
+    case 'yrev':{const rev=ytRev(L),rvid=rev/L.vid,need=cl(tg/rvid),ub=unreal(need,X.yr,r=>r.vid);
+      B.push(ub?`<b>Videos route:</b> volume alone cannot reach the target: at the ${L.l} yield of ${fRp(rvid)} per video it would take about ${fN(need)} videos, ${nf(need/ub.v,1)}× your best month (${fN(ub.v)}).`:`<b>Videos route:</b> publish about <b>${fN(need)} videos in ${nx.l}</b> (≈ ${day(need)} per day${more(need,L.vid)}) at the ${L.l} yield of ${fRp(rvid)} per video.`);
+      B.push(`<b>Yield route:</b> at the ${L.l} volume (${fN(L.vid)} videos), revenue per video must reach <b>${fRp(tg/L.vid)}</b> (${pc(tg/L.vid/rvid-1)}). Views per video is ${fN(L.views/L.vid)} and revenue per 1,000 views is ${fRp(rev/L.views*1000)}.`);
+      B.push(`<b>Balanced route:</b> for example about <b>${fN(cl(L.vid*f))} videos</b> (${lift}) at about <b>${fRp(rvid*f)} per video</b> (${lift}) also reaches the target.`);
+      B.push('<b>Feasibility:</b> '+feas('The video volume of',need,X.yr,r=>r.vid,'n')+' '+feas('The yield of',tg/L.vid,X.yr,ytRvid,'rp'));break}
     case 'yrvid':{const rev=ytRev(L),rpvw=rev/L.views,vpv=L.views/L.vid;
-      B.push(`<b>Minimum views per video:</b> at the current revenue per view (${fRp(rpvw)}), each video needs at least <b>${fN(avg/rpvw)} views</b> (${L.l}: ${fN(vpv)}).${stretchTxt(avg/rpvw,X.yr,r=>r.views/r.vid,'n')}`);
-      B.push(`<b>Or raise monetisation:</b> at the current views per video, revenue per 1,000 views must reach ${fRp(avg/vpv*1000)} (${L.l}: ${fRp(rpvw*1000)}; ${F('p1',L.pMon)} of views monetised).${stretchTxt(avg/vpv*1000,X.yr,ytRpm,'rp')}`);break}
-    case 'yviews':{const vpv=L.views/L.vid,need=cl(avg/vpv);
-      const vz=volCheck(need,X.yr,r=>r.vid);
-      if(vz.unreal)B.push(`<b>Volume alone cannot close this gap:</b> at ${L.l} views per video (${fN(vpv)}) it would take about ${fN(need)} videos per month, ${nf(need/vz.b,1)}× the busiest month in the selection (${fN(vz.b)}). The realistic lever is views per video, below.`);
-      else B.push(`<b>Minimum videos:</b> at ${L.l} views per video (${fN(vpv)}), publish at least <b>${fN(need)} videos per month</b> (about ${day(need)} per day) to reach the average views. ${L.l} had ${fN(L.vid)}.${stretchTxt(need,X.yr,r=>r.vid,'n')}`);
-      B.push(`<b>Or raise reach per video:</b> at the current volume, views per video must reach ${fN(avg/L.vid)} (${pc(avg/L.vid/vpv-1)} vs ${L.l}). CTR is ${F('p1',L.ctr)} on ${fN(L.imp)} impressions.${stretchTxt(avg/L.vid,X.yr,r=>r.views/r.vid,'n')}`);break}
-    case 'yvid':{const mn=Math.floor(avg)+1,rvid=ytRev(L)/L.vid;
-      B.push(`<b>Minimum output:</b> publish at least <b>${fN(mn)} videos per month</b> (about ${day(mn)} per day) to be above the average.`);
-      if(yst)B.push(`<b>Check the yield:</b> at the ${L.l} yield, ${fN(mn)} videos correspond to about ${fRp(mn*rvid)} revenue against an average of ${fRp(yst.avg)}. More videos only help if revenue per video holds.`);
-      const c=CORR(X.yr,r=>r.vid,ytRev,'videos published','revenue');if(c)B.push(c.trim());break}
-    case 'wrev':{const rpa=L.rev/L.art,rpv=L.rev/L.pv,need=cl(avg/rpa);
-      const vz=volCheck(need,X.wr,r=>r.art);
-      if(vz.unreal)B.push(`<b>Volume alone cannot close this gap:</b> at the ${L.l} yield of ${fRp(rpa)} per article it would take about ${fN(need)} articles per month, ${nf(need/vz.b,1)}× the busiest month in the selection (${fN(vz.b)}). The realistic lever is revenue per article (traffic per article and yield per pageview), below.`);
-      else B.push(`<b>Minimum articles:</b> at the ${L.l} yield of ${fRp(rpa)} per article, publish at least <b>${fN(need)} articles per month</b> (about ${day(need)} per day) to reach the average revenue. ${L.l} had ${fN(L.art)}${need>L.art?`, so ${fN(need-L.art)} more`:', which is already enough'}.${stretchTxt(need,X.wr,r=>r.art,'n')}`);
-      B.push(`<b>Or raise traffic:</b> at ${L.l} revenue per pageview (Rp ${nf(rpv,2)}), pageviews must reach ${fN(avg/rpv)} (${L.l}: ${fN(L.pv)}), about ${nf(avg/rpv/L.art,0)} per article at the current volume (${L.l}: ${nf(L.pv/L.art,0)}).${stretchTxt(avg/rpv,X.wr,r=>r.pv,'n')}`);break}
+      B.push(`<b>Views route:</b> at the ${L.l} revenue per view (${fRp(rpvw)}), each video needs about <b>${fN(tg/rpvw)} views</b> in ${nx.l} (${L.l}: ${fN(vpv)}).`);
+      B.push(`<b>Monetisation route:</b> at the current views per video, revenue per 1,000 views must reach <b>${fRp(tg/vpv*1000)}</b> (${L.l}: ${fRp(rpvw*1000)}; ${F('p1',L.pMon)} of views monetised).`);
+      B.push(`<b>Balanced route:</b> about <b>${fN(vpv*f)} views per video</b> (${lift}) and <b>${fRp(rpvw*f*1000)} per 1,000 views</b> (${lift}).`);
+      B.push('<b>Feasibility:</b> '+feas('The views per video of',tg/rpvw,X.yr,r=>r.views/r.vid,'n')+' '+feas('The revenue per 1,000 views of',tg/vpv*1000,X.yr,ytRpm,'rp'));break}
+    case 'yviews':{const vpv=L.views/L.vid,need=cl(tg/vpv),ub=unreal(need,X.yr,r=>r.vid);
+      B.push(ub?`<b>Videos route:</b> volume alone cannot reach the target: at ${L.l} views per video (${fN(vpv)}) it would take about ${fN(need)} videos, ${nf(need/ub.v,1)}× your best month (${fN(ub.v)}).`:`<b>Videos route:</b> publish about <b>${fN(need)} videos in ${nx.l}</b> (≈ ${day(need)} per day${more(need,L.vid)}) at ${L.l} views per video (${fN(vpv)}).`);
+      B.push(`<b>Reach route:</b> at the ${L.l} volume, views per video must reach <b>${fN(tg/L.vid)}</b> (${pc(tg/L.vid/vpv-1)}). CTR is ${F('p1',L.ctr)} on ${fN(L.imp)} impressions.`);
+      B.push(`<b>Balanced route:</b> about <b>${fN(cl(L.vid*f))} videos</b> (${lift}) at about <b>${fN(vpv*f)} views per video</b> (${lift}).`);
+      B.push('<b>Feasibility:</b> '+feas('The video volume of',need,X.yr,r=>r.vid,'n')+' '+feas('The views per video of',tg/L.vid,X.yr,r=>r.views/r.vid,'n'));break}
+    case 'yvid':{const need=cl(tg),rvid=ytRev(L)/L.vid;
+      B.push(`<b>Volume target:</b> publish about <b>${fN(need)} videos in ${nx.l}</b> (≈ ${day(need)} per day${more(need,L.vid)}).`);
+      if(yst)B.push(`<b>Check the yield:</b> at the ${L.l} yield, ${fN(need)} videos correspond to about ${fRp(need*rvid)} revenue, against a revenue target of ${fRp(yst.avg*1.05)} (5% above the average). More videos only help if revenue per video holds.`);
+      const c=CORR(X.yr,r=>r.vid,ytRev,'videos published','revenue');if(c)B.push(c.trim());
+      B.push('<b>Feasibility:</b> '+feas('The target of',need,X.yr,r=>r.vid,'n'));break}
+    case 'wrev':{const rpa=L.rev/L.art,rpv=L.rev/L.pv,need=cl(tg/rpa),ub=unreal(need,X.wr,r=>r.art);
+      B.push(ub?`<b>Articles route:</b> volume alone cannot reach the target: at the ${L.l} yield of ${fRp(rpa)} per article it would take about ${fN(need)} articles, ${nf(need/ub.v,1)}× your best month (${fN(ub.v)}).`:`<b>Articles route:</b> publish about <b>${fN(need)} articles in ${nx.l}</b> (≈ ${day(need)} per day${more(need,L.art)}) at the ${L.l} yield of ${fRp(rpa)} per article.`);
+      B.push(`<b>Traffic route:</b> at ${L.l} revenue per pageview (Rp ${nf(rpv,2)}), pageviews must reach <b>${fN(tg/rpv)}</b> (${L.l}: ${fN(L.pv)}), about ${nf(tg/rpv/L.art,0)} per article at the current volume (${L.l}: ${nf(L.pv/L.art,0)}).`);
+      B.push(`<b>Balanced route:</b> about <b>${fN(cl(L.art*f))} articles</b> (${lift}) at about <b>${fRp(rpa*f)} per article</b> (${lift}).`);
+      B.push('<b>Feasibility:</b> '+feas('The article volume of',need,X.wr,r=>r.art,'n')+' '+feas('The pageviews of',tg/rpv,X.wr,r=>r.pv,'n'));break}
     case 'wrpa':{const rpv=L.rev/L.pv,pva=L.pv/L.art;
-      B.push(`<b>Minimum pageviews per article:</b> at ${L.l} revenue per pageview (Rp ${nf(rpv,2)}), each article needs at least <b>${nf(avg/rpv,0)} pageviews</b> (${L.l}: ${nf(pva,0)}).${stretchTxt(avg/rpv,X.wr,r=>r.pv/r.art,'n')}`);
-      B.push(`<b>Or raise yield per pageview</b> to at least Rp ${nf(avg/pva,2)} at the current pageviews per article.${stretchTxt(avg/pva,X.wr,r=>r.rev/r.pv,'rpv')}`);break}
-    case 'wpv':{const pva=L.pv/L.art,need=cl(avg/pva);
-      const vz=volCheck(need,X.wr,r=>r.art);
-      if(vz.unreal)B.push(`<b>Volume alone cannot close this gap:</b> at ${L.l} pageviews per article (${nf(pva,0)}) it would take about ${fN(need)} articles per month, ${nf(need/vz.b,1)}× the busiest month in the selection (${fN(vz.b)}). The realistic lever is traffic per article, below.`);
-      else B.push(`<b>Minimum articles:</b> at ${L.l} pageviews per article (${nf(pva,0)}), publish at least <b>${fN(need)} articles per month</b> (about ${day(need)} per day) to reach the average pageviews. ${L.l} had ${fN(L.art)}.${stretchTxt(need,X.wr,r=>r.art,'n')}`);
-      B.push(`<b>Or raise traffic per article:</b> at the current volume, each article needs ${nf(avg/L.art,0)} pageviews (${pc(avg/L.art/pva-1)} vs ${L.l}).${stretchTxt(avg/L.art,X.wr,r=>r.pv/r.art,'n')}`);break}
-    case 'wart':{const mn=Math.floor(avg)+1;
-      B.push(`<b>Minimum output:</b> publish at least <b>${fN(mn)} articles per month</b> (about ${day(mn)} per day) to be above the average.`);
-      const c=CORR(X.wr,r=>r.art,r=>r.pv,'articles published','pageviews');if(c)B.push(c.trim()+' Volume alone does not guarantee traffic.');break}
-    case 'trev':{const yl=g('yt',L.m),wl=g('web',L.m);
-      if(!above&&yl&&wl){const rv=ytRev(yl)/yl.vid,ra=wl.rev/wl.art,nv=cl(gap/rv),na=cl(gap/ra),bA=bestOf(X.wr,r=>r.art);
-        B.push(`<b>Close the ${fRp(gap)} gap:</b> about <b>${fN(nv)} more videos</b> at the ${L.l} YouTube yield (${fRp(rv)} per video), which is ${nf(nv/yl.vid*100,0)}% on top of ${fN(yl.vid)} videos.${ok(bA)&&na>1.5*bA?` Website volume alone cannot close it: it would take about ${fN(na)} more articles at ${fRp(ra)} per article.`:` The Website alternative is about ${fN(na)} more articles at ${fRp(ra)} per article.`}`)}
-      else if(above)B.push(`<b>Maintain:</b> keep total revenue at or above ${fRp(avg)}; the ${L.l} buffer over the benchmark is ${fRp(gap)}.`);
+      B.push(`<b>Traffic route:</b> at ${L.l} revenue per pageview (Rp ${nf(rpv,2)}), each article needs about <b>${nf(tg/rpv,0)} pageviews</b> in ${nx.l} (${L.l}: ${nf(pva,0)}).`);
+      B.push(`<b>Yield route:</b> at the current pageviews per article, revenue per pageview must reach <b>Rp ${nf(tg/pva,2)}</b> (${L.l}: Rp ${nf(rpv,2)}).`);
+      B.push(`<b>Balanced route:</b> about <b>${nf(pva*f,0)} pageviews per article</b> (${lift}) at <b>Rp ${nf(rpv*f,2)} per pageview</b> (${lift}).`);
+      B.push('<b>Feasibility:</b> '+feas('The pageviews per article of',tg/rpv,X.wr,r=>r.pv/r.art,'n')+' '+feas('The revenue per pageview of Rp',tg/pva,X.wr,r=>r.rev/r.pv,'rpv'));break}
+    case 'wpv':{const pva=L.pv/L.art,need=cl(tg/pva),ub=unreal(need,X.wr,r=>r.art);
+      B.push(ub?`<b>Articles route:</b> volume alone cannot reach the target: at ${L.l} pageviews per article (${nf(pva,0)}) it would take about ${fN(need)} articles, ${nf(need/ub.v,1)}× your best month (${fN(ub.v)}).`:`<b>Articles route:</b> publish about <b>${fN(need)} articles in ${nx.l}</b> (≈ ${day(need)} per day${more(need,L.art)}) at ${L.l} pageviews per article (${nf(pva,0)}).`);
+      B.push(`<b>Traffic route:</b> at the ${L.l} volume, each article needs about <b>${nf(tg/L.art,0)} pageviews</b> (${pc(tg/L.art/pva-1)}).`);
+      B.push(`<b>Balanced route:</b> about <b>${fN(cl(L.art*f))} articles</b> (${lift}) at about <b>${nf(pva*f,0)} pageviews per article</b> (${lift}).`);
+      B.push('<b>Feasibility:</b> '+feas('The article volume of',need,X.wr,r=>r.art,'n')+' '+feas('The pageviews per article of',tg/L.art,X.wr,r=>r.pv/r.art,'n'));break}
+    case 'wart':{const need=cl(tg);
+      B.push(`<b>Volume target:</b> publish about <b>${fN(need)} articles in ${nx.l}</b> (≈ ${day(need)} per day${more(need,L.art)}).`);
+      const c=CORR(X.wr,r=>r.art,r=>r.pv,'articles published','pageviews');if(c)B.push(c.trim()+' Volume alone does not guarantee traffic.');
+      B.push('<b>Feasibility:</b> '+feas('The target of',need,X.wr,r=>r.art,'n'));break}
+    case 'trev':{const yl=g('yt',L.m),wl=g('web',L.m),gp=tg-last;
+      if(yl&&wl&&gp>0){const rv=ytRev(yl)/yl.vid,ra=wl.rev/wl.art,nv=cl(gp/rv),na=cl(gp/ra),bA=bestInfo(X.wr,r=>r.art);
+        B.push(`<b>Close the ${fRp(gp)} gap:</b> about <b>${fN(nv)} more videos</b> in ${nx.l} at the ${L.l} YouTube yield (${fRp(rv)} per video), which is ${nf(nv/yl.vid*100,0)}% on top of ${fN(yl.vid)} videos.${bA&&na>1.5*bA.v?` Website volume alone cannot close it: it would take about ${fN(na)} more articles at ${fRp(ra)} per article.`:` The Website alternative is about ${fN(na)} more articles at ${fRp(ra)} per article.`}`)}
+      else if(gp<=0)B.push(`<b>Maintain:</b> keep total revenue at or above ${fRp(tg)}; the ${L.l} buffer over the target is ${fRp(-gp)}.`);
       if(yl&&wl){const sh=ytRev(yl)/(ytRev(yl)+wl.rev);B.push(`YouTube provides ${F('p1',sh)} of tracked revenue in ${L.l}, so the total mainly follows YouTube volume and yield (see the YouTube revenue card).`)}break}
-    case 'simp':{const ps=X.ps,L2=L,rows=ps.map(p=>({p,imp:v(p,L2,x=>x.imp)||0,posts:v(p,L2,x=>x.posts)||0})),ti=rows.reduce((a,b)=>a+b.imp,0),tp=rows.reduce((a,b)=>a+b.posts,0);
-      if(tp){const ipp=ti/tp,need=cl(avg/ipp);B.push(`<b>Minimum posts:</b> at the ${L.l} blended ${fN(ipp)} impressions per post, publish at least <b>${fN(need)} posts per month</b> (about ${day(need)} per day) across the selected platforms to reach the average impressions. ${L.l} had ${fN(tp)}.`)}
-      const so=rows.filter(r=>r.posts>0).map(r=>({...r,ipp:r.imp/r.posts})).sort((a,b)=>b.ipp-a.ipp);
+    case 'simp':{const ps=X.ps,rws=ps.map(p=>({p,imp:v(p,L,x=>x.imp)||0,posts:v(p,L,x=>x.posts)||0})),ti=rws.reduce((a,b)=>a+b.imp,0),tp=rws.reduce((a,b)=>a+b.posts,0);
+      if(tp){const ipp=ti/tp,need=cl(tg/ipp);
+        B.push(`<b>Posts route:</b> publish about <b>${fN(need)} posts in ${nx.l}</b> (≈ ${day(need)} per day${more(need,tp)}) at the ${L.l} blended ${fN(ipp)} impressions per post.`);
+        B.push(`<b>Balanced route:</b> about <b>${fN(cl(tp*f))} posts</b> (${lift}) at about <b>${fN(ipp*f)} impressions per post</b> (${lift}).`)}
+      const so=rws.filter(r=>r.posts>0).map(r=>({...r,ipp:r.imp/r.posts})).sort((a,b)=>b.ipp-a.ipp);
       if(so.length>1)B.push(`<b>Shift volume to higher-reach platforms:</b> ${PLAT[so[0].p]} earns ${fN(so[0].ipp)} impressions per post versus ${fN(so[so.length-1].ipp)} on ${PLAT[so[so.length-1].p]} in ${L.l}.`);break}
-    case 'ser':{const ps=X.ps,rows=ps.map(p=>({p,imp:v(p,L,x=>x.imp)||0,eng:v(p,L,x=>x.eng)||0})),ti=rows.reduce((a,b)=>a+b.imp,0),te=rows.reduce((a,b)=>a+b.eng,0);
-      B.push(`<b>Minimum engagement:</b> at ${L.l} impressions of ${fN(ti)}, total engagement must be at least <b>${fN(avg*ti)}</b> to stay at the average rate (${L.l}: ${fN(te)}).`);
-      const so=rows.filter(r=>r.imp>0).map(r=>({...r,er:r.eng/r.imp})).sort((a,b)=>b.er-a.er);
+    case 'ser':{const ps=X.ps,rws=ps.map(p=>({p,imp:v(p,L,x=>x.imp)||0,eng:v(p,L,x=>x.eng)||0})),ti=rws.reduce((a,b)=>a+b.imp,0),te=rws.reduce((a,b)=>a+b.eng,0);
+      B.push(`<b>Engagement route:</b> at impressions equal to ${L.l}'s ${fN(ti)}, total engagement must reach about <b>${fN(tg*ti)}</b> in ${nx.l} (${L.l}: ${fN(te)}).`);
+      const so=rws.filter(r=>r.imp>0).map(r=>({...r,er:r.eng/r.imp})).sort((a,b)=>b.er-a.er);
       if(so.length>1)B.push(`<b>Lift the weakest platform:</b> ${PLAT[so[so.length-1].p]} has the lowest engagement rate (${F('p2',so[so.length-1].er)}) against ${F('p2',so[0].er)} on ${PLAT[so[0].p]}.`);break}
-    case 'sipp':{const ps=X.ps,rows=ps.map(p=>({p,imp:v(p,L,x=>x.imp)||0,posts:v(p,L,x=>x.posts)||0})).filter(r=>r.posts>0).map(r=>({...r,ipp:r.imp/r.posts})).sort((a,b)=>b.ipp-a.ipp),ti=rows.reduce((a,b)=>a+b.imp,0),tp=rows.reduce((a,b)=>a+b.posts,0);
-      if(rows.length>1){const lo=rows[rows.length-1];B.push(`<b>Re-balance the posting mix:</b> ${PLAT[lo.p]} takes ${F('p1',lo.posts/tp)} of posts but delivers only ${F('p1',lo.imp/ti)} of impressions (${fN(lo.ipp)} per post), while ${PLAT[rows[0].p]} earns ${fN(rows[0].ipp)} per post.`)}
-      B.push(`<b>Minimum productivity:</b> aim for at least ${fN(avg)} impressions per post on average; shifting posts from the lowest-reach platform to the highest-reach platform raises the blended figure without publishing more.`);break}
-    case 'sfol':{const ps=X.ps,net=p=>v(p,L,x=>x.net),tot=ps.reduce((a,p)=>a+(net(p)||0),0),ns=S(X.sx,r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.net)||0),0));
-      if(ns)B.push(`<b>Minimum net growth:</b> add at least <b>${fN(Math.max(0,ns.avg))} followers per month</b> across the selected platforms to stay on the average trend. ${L.l} net adds were ${tot>=0?'+':'−'}${fN(Math.abs(tot))}.`);
+    case 'sipp':{const ps=X.ps,rws=ps.map(p=>({p,imp:v(p,L,x=>x.imp)||0,posts:v(p,L,x=>x.posts)||0})).filter(r=>r.posts>0).map(r=>({...r,ipp:r.imp/r.posts})).sort((a,b)=>b.ipp-a.ipp),ti=rws.reduce((a,b)=>a+b.imp,0),tp=rws.reduce((a,b)=>a+b.posts,0);
+      if(rws.length>1){const lo=rws[rows_last(rws)],hi=rws[0];
+        B.push(`<b>Re-balance the posting mix:</b> ${PLAT[lo.p]} takes ${F('p1',lo.posts/tp)} of posts but delivers only ${F('p1',lo.imp/ti)} of impressions (${fN(lo.ipp)} per post), while ${PLAT[hi.p]} earns ${fN(hi.ipp)} per post.`);
+        const m=(tg*tp-ti)/(hi.ipp-lo.ipp);
+        if(m>0&&m<=lo.posts)B.push(`<b>Posts route:</b> moving about <b>${fN(cl(m))} posts</b> (${F('p1',m/lo.posts)} of ${PLAT[lo.p]}'s posts) from ${PLAT[lo.p]} to ${PLAT[hi.p]} in ${nx.l} lifts the blended figure to the ${fN(tg)} target without publishing more.`);
+        else if(m>lo.posts)B.push(`<b>Posts route:</b> shifting every ${PLAT[lo.p]} post to ${PLAT[hi.p]} would not be enough to reach ${fN(tg)}; the platform-level reach per post must rise as well.`)}
+      B.push(`<b>Target:</b> ${fN(tg)} impressions per post in ${nx.l} (${L.l}: ${fN(last)}).`);break}
+    case 'sfol':{const ps=X.ps,net=p=>v(p,L,x=>x.net),tot=ps.reduce((a,p)=>a+(net(p)||0),0);
+      B.push(`<b>Net growth needed:</b> add about <b>${fN(Math.max(0,tg-last))} followers in ${nx.l}</b> across the selected platforms (${L.l} net adds: ${tot>=0?'+':'−'}${fN(Math.abs(tot))}).`);
       const lose=ps.filter(p=>ok(net(p))&&net(p)<0);if(lose.length)B.push(`<b>Stop the losses:</b> ${lose.map(p=>`${PLAT[p]} lost ${fN(Math.abs(net(p)))} followers`).join('; ')} in ${L.l}.`);
       const best=ps.filter(p=>ok(net(p))).sort((a,b)=>net(b)-net(a))[0];if(best)B.push(`<b>Repeat what works:</b> ${PLAT[best]} added the most followers in ${L.l} (+${fN(net(best))}).`);break}
   }
   return B;
 }
+const rows_last=a=>a.length-1;
 function openZoom(k,from){
-  zoomFrom=from;const s=k.s,rows=s.pts.map(p=>p.r);
+  zoomFrom=from;const s=k.s,rows=s.pts.map(p=>p.r),P=!!k.o.pp,tg=targetOf(k),nx=nextOf(s.lr),yt=ytdInfo(k);
+  const lineCol=(k.col==='--c1'||k.col==='--c7')?'--c4':k.col;
   if(!zoomEl){zoomEl=el('div','zoom');zoomEl.hidden=true;zoomEl.setAttribute('role','dialog');zoomEl.setAttribute('aria-modal','true');
     zoomEl.addEventListener('click',e=>{if(e.target===zoomEl)closeZoom()});document.body.appendChild(zoomEl);
     document.addEventListener('keydown',e=>{if(!zoomEl.hidden&&e.key==='Escape')closeZoom()})}
-  const P=!!k.o.pp,stat=(l,val,sub)=>`<div class="zs"><span>${l}</span><b>${val}</b>${sub?`<i>${sub}</i>`:''}</div>`;
+  const stat=(l,val,sub,cls)=>`<div class="zs${cls?' '+cls:''}"><span>${l}</span><b>${val}</b>${sub?`<i>${sub}</i>`:''}</div>`;
   zoomEl.setAttribute('aria-label',k.label+' detail');
-  zoomEl.innerHTML=`<div class="zbox"><div class="zhead"><div><h3>${esc(k.label)}</h3><span>${esc(rows[0].l)} to ${esc(rows[rows.length-1].l)} · ${s.n} month${s.n>1?'s':''}</span></div><button type="button" class="zclose" aria-label="Close">✕ Close</button></div>
-  <div class="zstats">${stat('Latest ('+esc(s.lr.l)+')',F(k.fk,s.last),s.prev!=null?(P?pp(s.last-s.prev):pc(s.mom))+' MoM':'')}${stat('Average',F(k.fk,s.avg))}${stat('Highest',F(k.fk,s.max.v),esc(s.max.r.l))}${stat('Lowest',F(k.fk,s.min.v),esc(s.min.r.l))}${state.yoy&&s.py!=null?stat('vs '+esc(pyl(s.lr)),P?pp(s.yoyD):pc(s.yoy),'YoY'):''}</div>
-  <div class="zchart"><canvas role="img" aria-label="${esc(k.label)} by month"></canvas><div class="zmsg" hidden></div></div>
-  <div class="ins" style="--cc:${css(k.col)}"><b>Key insight</b><span class="txt">${esc(zoomInsight(k))}</span></div>
-  <div class="rec" style="--cc:${css(k.col)}"><b>Recommendation</b><ul>${recFor(k).map(x=>`<li>${x}</li>`).join('')}</ul>
-  <p class="fine">Method: planning minimums calculated from your selected months and the latest month's productivity (revenue per video or article, impressions per post). They assume that productivity stays at the latest-month level, so validate them before setting targets. [Medium confidence]</p></div></div>`;
+  const ins=zoomInsight(k).map(x=>typeof x==='string'?`<li>${esc(x)}</li>`:`<li class="tb">${esc(x.t)}</li>`).join('');
+  zoomEl.innerHTML=`<div class="zbox"><div class="zhead"><div><h3>${esc(k.label)}</h3><span>${esc(rows[0].l)} to ${esc(rows[rows.length-1].l)} · ${s.n} month${s.n>1?'s':''} · target month ${esc(nx.l)}</span></div><button type="button" class="zclose" aria-label="Close">✕ Close</button></div>
+  <div class="zstats">${stat('Latest ('+esc(s.lr.l)+')',F(k.fk,s.last),s.prev!=null?(P?pp(s.last-s.prev):pc(s.mom))+' MoM':'')}${stat('Average',F(k.fk,s.avg))}${stat('Highest',F(k.fk,s.max.v),esc(s.max.r.l))}${stat('Lowest',F(k.fk,s.min.v),esc(s.min.r.l))}${state.yoy&&s.py!=null?stat('vs '+esc(pyl(s.lr)),P?pp(s.yoyD):pc(s.yoy),'YoY'):''}${yt?stat(esc(yt.label),fYtd(k,yt,yt.val),esc(yt.range)+(yt.chg!=null?' · '+(yt.pp?pp(yt.chg):pc(yt.chg))+' vs '+yt.pyYear:'')):''}${stat('Target '+esc(nx.l),F(k.fk,tg),(P?pp(tg-s.last):pc(tg/s.last-1))+' vs '+esc(s.lr.l),'tgt')}</div>
+  <div class="zchart"><canvas role="img" aria-label="${esc(k.label)} by month with the ${esc(nx.l)} target"></canvas><div class="zmsg" hidden></div></div>
+  <div class="ins" style="--cc:${css(lineCol)}"><b>Key insight</b><ul>${ins}</ul></div>
+  <div class="rec" style="--cc:${css('--c1')}"><b>Recommendation</b><ul>${recFor(k).map(x=>`<li>${x}</li>`).join('')}</ul>
+  <p class="fine">Method: the target is the selected-period average plus 5% (for follower totals: the latest value plus 5% above the average monthly net adds). Routes assume the other factor stays at the latest-month level. Planning figures, not a forecast; validate them before setting targets. [Medium confidence]</p></div></div>`;
   zoomEl.hidden=false;document.documentElement.style.overflow='hidden';
   const close=zoomEl.querySelector('.zclose');close.onclick=closeZoom;close.focus();
   if(zoomChart){zoomChart.destroy();zoomChart=null}
   const cv=zoomEl.querySelector('canvas');
   if(typeof Chart==='undefined'){const m=zoomEl.querySelector('.zmsg');m.hidden=false;m.textContent='The chart library could not be loaded. The insight and recommendation below are still valid.';cv.style.display='none';return}
-  const main=ds(rows,k.label,k.fn,{type:'line',col:css(k.col),fk:k.fk,pp:P,fill:true});
-  const avgDs={type:'line',label:'Average ('+s.n+' months)',data:rows.map(()=>s.avg),borderColor:css('--muted'),backgroundColor:css('--muted'),borderDash:[4,4],borderWidth:1.6,pointRadius:0,pointHoverRadius:0,fill:false,fk:k.fk,mom:[],yAxisID:'y',order:0,_color:css('--muted')};
+  const main=ds(rows,k.label,k.fn,{type:'line',col:css(lineCol),fk:k.fk,pp:P,fill:true});
+  const avgDs={type:'line',label:'Average ('+s.n+' months)',data:rows.map(()=>s.avg),borderColor:css('--muted'),backgroundColor:css('--muted'),borderDash:[4,4],borderWidth:1.6,pointRadius:0,pointHoverRadius:0,fill:false,fk:k.fk,mom:[],yAxisID:'y',order:0,_color:css('--muted'),_avg:true};
   const cfg=build(rows,[main,avgDs],{fy:k.fk,noZero:true});
-  main.pointRadius=rows.map(r=>r===s.max.r||r===s.min.r?8:4);main.pointBackgroundColor=rows.map(r=>r===s.max.r?css('--c3'):r===s.min.r?css('--c2'):css(k.col));main.pointBorderColor=css('--panel');main.pointBorderWidth=2;
-  cfg.options.layout={padding:{top:8,right:8}};
+  main.pointRadius=rows.map(r=>r===s.max.r||r===s.min.r?8:4);main.pointBackgroundColor=rows.map(r=>r===s.max.r?css('--c3'):r===s.min.r?css('--c2'):css(lineCol));main.pointBorderColor=css('--panel');main.pointBorderWidth=2;
+  /* extra slot for the target month; blue line from the latest actual to the target (no embedded label) */
+  const n=rows.length,blue=css('--c1');
+  cfg.data.labels.push(nx.l+' (target)');
+  cfg.data.datasets.forEach(d=>d.data.push(d._avg?s.avg:null));
+  cfg.data.datasets.push({type:'line',label:'Target ('+nx.l+')',data:[...rows.map((r,i)=>i===n-1?s.last:null),tg],borderColor:blue,backgroundColor:blue,borderWidth:3.4,pointRadius:[...rows.map(()=>0),8],pointHoverRadius:9,pointBackgroundColor:blue,pointBorderColor:css('--panel'),pointBorderWidth:2,fill:false,tension:0,fk:k.fk,mom:[],yAxisID:'y',order:-1,_color:blue,_tgt:true});
+  cfg.options.plugins.tooltip.filter=i=>!i.dataset.isPY&&(!i.dataset._tgt||i.dataIndex===n);
+  cfg.options.plugins.legend.labels.sort=(a,b)=>a.datasetIndex-b.datasetIndex;
+  cfg.options.layout={padding:{top:8,right:10}};
   zoomChart=new Chart(cv,cfg);
 }
 function closeZoom(){if(!zoomEl)return;zoomEl.hidden=true;document.documentElement.style.overflow='';if(zoomChart){zoomChart.destroy();zoomChart=null}if(zoomFrom&&zoomFrom.focus)zoomFrom.focus()}
@@ -514,7 +571,10 @@ function renderKPIs(){
     let mom='<span class="flat">no prior month</span>';
     if(s.prev!=null){const x=k.o.pp?s.last-s.prev:s.mom,cls=x>0?'up':x<0?'down':'flat';mom=`<span class="${cls}">${arrow(x)} ${k.o.pp?pp(x):pc(x)} MoM</span>`}
     let yo='';if(state.yoy){const x=k.o.pp?s.yoyD:s.yoy;yo=x==null?`<div class="d"><span class="flat">YoY n/a (no ${pyl(s.lr)})</span></div>`:`<div class="d"><span class="${x>0?'up':x<0?'down':'flat'}">${arrow(x)} ${k.o.pp?pp(x):pc(x)} YoY</span> <span class="flat">vs ${pyl(s.lr)}</span></div>`}
-    d.innerHTML=`<span class="zhint">⤢ Zoom</span><div class="l">${k.label}</div><div class="v">${F(k.fk,s.last)}</div><div class="d">${mom}</div>${yo}<div class="s">${s.lr.l}${s.n>1?' · avg '+F(k.fk,s.avg)+' ('+(k.o.pp?pp(s.last-s.avg):pc(s.vsAvg))+')':''}</div>${s.n>=2?`<div class="hilo"><span class="hi">▲ Highest <b>${F(k.fk,s.max.v)}</b> <i>${s.max.r.l}</i></span><span class="lo">▼ Lowest <b>${F(k.fk,s.min.v)}</b> <i>${s.min.r.l}</i></span></div>`:''}${spark(s.vals,c)}`;box.appendChild(d)});
+    const yt=ytdInfo(k);let ytdHtml='';
+    if(yt){const cls=yt.chg==null||yt.chg===0?'flat':(yt.chg>0?'up':'down');
+      ytdHtml=`<div class="ytd"><span>${yt.label} · ${yt.range}</span><b>${fYtd(k,yt,yt.val)}</b>${yt.chg!=null?`<i class="${cls}">${arrow(yt.chg)} ${yt.pp?pp(yt.chg):pc(yt.chg)} vs YTD ${yt.pyYear}${yt.pn!==yt.n?' ('+yt.pn+' of '+yt.n+' months)':''}</i>`:`<i class="flat">no YTD ${yt.pyYear} to compare</i>`}</div>`}
+    d.innerHTML=`<span class="zhint">⤢ Zoom</span><div class="l">${k.label}</div><div class="v">${F(k.fk,s.last)}</div><div class="d">${mom}</div>${yo}<div class="s">${s.lr.l}${s.n>1?' · avg '+F(k.fk,s.avg)+' ('+(k.o.pp?pp(s.last-s.avg):pc(s.vsAvg))+')':''}</div>${ytdHtml}${s.n>=2?`<div class="hilo"><span class="hi">▲ Highest <b>${F(k.fk,s.max.v)}</b> <i>${s.max.r.l}</i></span><span class="lo">▼ Lowest <b>${F(k.fk,s.min.v)}</b> <i>${s.min.r.l}</i></span></div>`:''}${spark(s.vals,c)}`;box.appendChild(d)});
   // headlines
   const hl=$('#hl');const mv=list.filter(k=>k.s.prev!=null&&k.s.mom!=null&&!k.o.pp).sort((a,b)=>Math.abs(b.s.mom)-Math.abs(a.s.mom)).slice(0,3);
   const lines=[];
