@@ -396,8 +396,9 @@ function kpis(){
     add('Social followers (combined)',S(rows,r=>ps.reduce((a,p)=>a+(v(p,r,x=>x.fol)||0),0)),'n','--c7')}
   return out;
 }
-function spark(vals,color){if(vals.length<2)return '';const w=120,h=26,mn=Math.min(...vals),mx=Math.max(...vals),rg=mx-mn||1;const pts=vals.map((x,i)=>[i/(vals.length-1)*(w-4)+2,h-3-(x-mn)/rg*(h-6)]);
-  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/><circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="3" fill="${color}"/></svg>`}
+function spark(vals,color){if(vals.length<2)return '';
+  const iMx=vals.indexOf(Math.max(...vals)),iMn=vals.indexOf(Math.min(...vals));const w=120,h=26,mn=Math.min(...vals),mx=Math.max(...vals),rg=mx-mn||1;const pts=vals.map((x,i)=>[i/(vals.length-1)*(w-4)+2,h-3-(x-mn)/rg*(h-6)]);
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/>${vals.length>=3&&iMx!==iMn?`<circle cx="${pts[iMx][0].toFixed(1)}" cy="${pts[iMx][1].toFixed(1)}" r="3.2" fill="${css('--c3')}" stroke="${css('--panel')}" stroke-width="1"/><circle cx="${pts[iMn][0].toFixed(1)}" cy="${pts[iMn][1].toFixed(1)}" r="3.2" fill="${css('--c2')}" stroke="${css('--panel')}" stroke-width="1"/>`:''}<circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="3" fill="${color}"/></svg>`}
 
 /* ---------- render ---------- */
 function renderKPIs(){
@@ -406,7 +407,7 @@ function renderKPIs(){
     let mom='<span class="flat">no prior month</span>';
     if(s.prev!=null){const x=k.o.pp?s.last-s.prev:s.mom,cls=x>0?'up':x<0?'down':'flat';mom=`<span class="${cls}">${arrow(x)} ${k.o.pp?pp(x):pc(x)} MoM</span>`}
     let yo='';if(state.yoy){const x=k.o.pp?s.yoyD:s.yoy;yo=x==null?`<div class="d"><span class="flat">YoY n/a (no ${pyl(s.lr)})</span></div>`:`<div class="d"><span class="${x>0?'up':x<0?'down':'flat'}">${arrow(x)} ${k.o.pp?pp(x):pc(x)} YoY</span> <span class="flat">vs ${pyl(s.lr)}</span></div>`}
-    d.innerHTML=`<div class="l">${k.label}</div><div class="v">${F(k.fk,s.last)}</div><div class="d">${mom}</div>${yo}<div class="s">${s.lr.l}${s.n>1?' · avg '+F(k.fk,s.avg)+' ('+(k.o.pp?pp(s.last-s.avg):pc(s.vsAvg))+')':''}</div>${spark(s.vals,c)}`;box.appendChild(d)});
+    d.innerHTML=`<div class="l">${k.label}</div><div class="v">${F(k.fk,s.last)}</div><div class="d">${mom}</div>${yo}<div class="s">${s.lr.l}${s.n>1?' · avg '+F(k.fk,s.avg)+' ('+(k.o.pp?pp(s.last-s.avg):pc(s.vsAvg))+')':''}</div>${s.n>=2?`<div class="hilo"><span class="h">▲ Highest <b>${F(k.fk,s.max.v)}</b> <i>${s.max.r.l}</i></span><span class="l">▼ Lowest <b>${F(k.fk,s.min.v)}</b> <i>${s.min.r.l}</i></span></div>`:''}${spark(s.vals,c)}`;box.appendChild(d)});
   // headlines
   const hl=$('#hl');const mv=list.filter(k=>k.s.prev!=null&&k.s.mom!=null&&!k.o.pp).sort((a,b)=>Math.abs(b.s.mom)-Math.abs(a.s.mom)).slice(0,3);
   const lines=[];
@@ -422,6 +423,14 @@ function makeCard(d){
   const c=el('div','card');c.style.setProperty('--cc',pal(d.ci));
   c.innerHTML=`<div class="t"><span>${d.title}</span><em>${d.sub}</em></div><div class="cv"><canvas role="img" aria-label="${d.title}"></canvas><div class="empty">No data for this chart in the selected period.</div></div><div class="yn" hidden></div><div class="ins"><b>Key insight</b><span class="txt"></span></div>`;
   d.card=c;return c}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function hiLo(cfg){
+  const labels=cfg.data.labels;if(!labels||labels.length<2)return null;
+  let sets=cfg.data.datasets.filter(d=>!d.isPY&&d.data.some(ok));if(!sets.length)return null;
+  if(sets.length>4){const m=d=>{const v=d.data.filter(ok);return v.reduce((a,b)=>a+Math.abs(b),0)/v.length};sets=sets.slice().sort((a,b)=>m(b)-m(a)).slice(0,4)}
+  return sets.map(d=>{let hi=-Infinity,lo=Infinity,hl='',ll='',n=0;d.data.forEach((x,i)=>{if(!ok(x))return;n++;if(x>hi){hi=x;hl=labels[i]}if(x<lo){lo=x;ll=labels[i]}});
+    return n>=2?{label:d.label,color:typeof d._color==='string'?d._color:css('--muted'),fk:d.fk,hi,hl,lo,ll}:null}).filter(Boolean);
+}
 function renderCharts(){
   Object.values(charts).forEach(c=>c.destroy());charts={};
   defs.forEach(d=>{if(!d.card){d.card=makeCard(d);$('#g-'+d.sec).appendChild(d.card)}});
@@ -437,6 +446,9 @@ function renderCharts(){
     ins.querySelectorAll('.w,.y').forEach(n=>n.remove());
     const yn=d.card.querySelector('.yn'),hasPY=res.cfg.data.datasets.some(q=>q.isPY);
     yn.hidden=!state.yoy;yn.textContent=hasPY?'Solid = selected months · dashed line / faded bars = same month prior year (YoY)':'YoY on: no prior-year data in the file for these months.';
+    d.card.querySelectorAll('.hl2').forEach(n=>n.remove());
+    const HL=hiLo(res.cfg);
+    if(HL&&HL.length){const bx=el('div','hl2');bx.innerHTML='<div class="hh"><span></span><span>Highest</span><span>Lowest</span></div>'+HL.map(h=>`<div class="r"><span><i class="dot" style="background:${h.color}"></i>${esc(h.label)}</span><span>▲ <b>${F(h.fk,h.hi)}</b> <i>${esc(h.hl)}</i></span><span>▼ <b>${F(h.fk,h.lo)}</b> <i>${esc(h.ll)}</i></span></div>`).join('');ins.before(bx)}
     if(state.yoy){const yt=d.id==='e-tgt'?'':yoyIns(res.cfg,res.rows);if(yt){const y=el('span','y');y.innerHTML='<b>YoY</b> '+yt.replace(/</g,'&lt;');ins.appendChild(y)}}
     if(plat)flagText(plat,res.rows).forEach(t=>{const w=el('span','w');w.textContent=t;ins.appendChild(w)});
   });
