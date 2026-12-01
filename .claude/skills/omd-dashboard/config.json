@@ -11,5 +11,22 @@
   },
   "removeFromArtifact": [
     "in-depth.html"
-  ]
+  ],
+  "documentation": {
+    "driveFolderId": "1iKMySfVWvN9XfCwWOKTsdYhhNza_dQnI",
+    "folderName": "OMD Dashboard Documentation",
+    "documentVersion": 7,
+    "documentRevision": "2.0",
+    "languages": [
+      "ENG",
+      "IND"
+    ],
+    "documents": [
+      "1_User_Manual",
+      "2_User_Guide",
+      "3_Technical_Documentation",
+      "4_Calculation_Method_and_Reading_Charts"
+    ],
+    "source": "docs/build_all.py"
+  }
 }
